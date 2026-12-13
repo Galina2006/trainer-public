@@ -1,7 +1,7 @@
 import { PoseLandmarker, FilesetResolver } from '../vendor/mediapipe/vision_bundle.mjs';
 import { EXERCISES, WORKOUTS, defaultSets } from './exercises.js';
 import { RepTracker, sidePoints, measures } from './tracker.js';
-import { Voice, Ears, parseUtterance } from './voice.js';
+import { Voice, Ears, parseUtterance, norm } from './voice.js';
 import { Coach, MODELS, systemPrompt } from './coach.js';
 
 const $ = (id) => document.getElementById(id);
@@ -53,7 +53,7 @@ async function askSasha(text, images = []) {
   try {
     const r = await coach.ask({ system: SYSTEM, log: S.log.join('\n'), text, images });
     applyReply(r);
-    logLine('Саша: ' + r.say);
+    if (r.say) logLine('Саша: ' + r.say);
     await sashaSays(r.say);
     if (pendingAction) { const a = pendingAction; pendingAction = null; runAction(a); }
   } catch (e) {
@@ -100,19 +100,25 @@ ears.onState = (st) => {
 function onHeard(text) {
   const p = parseUtterance(text);
   const talking = voice.talking();
-  // Поки Саша говорить — приймаємо тільки команди або «Саша, …» (так можна її перебити).
+  // відлуння можливе лише поки Саша говорить або 3 с після — тоді порівнюємо з її словами
+  const echo = voice.talking(3000) && voice.isEcho(text);
+  const words = norm(text).split(' ').filter(Boolean);
+  const hasStop = words.includes('стоп');
   if (p.cmd) {
-    // команду вважаємо відлунням, лише поки Саша говорить (вона сама інколи вимовляє «наступна»)
-    if (talking && voice.isEcho(text)) { chat('sys', `почула «${text}» — схоже на відлуння, ігнорую`); return; }
+    if (echo) { chat('sys', `почула «${text}» — схоже на відлуння, ігнорую`); return; }
     chat('me', '» ' + text);
     runCmd(p.cmd);
     return;
   }
-  if (voice.isEcho(text)) { chat('sys', `почула «${text}» — це відлуння Саші, ігнорую`); return; }
-  if (talking && !p.addressed) { chat('sys', `почула «${text}», поки Саша говорила — ігнорую. Перебити: «стоп» або «Саша, …»`); return; }
-  if (S.inSet && !p.addressed) { chat('sys', `почула «${text}» — під час підходу звертайся «Саша, …»`); return; }
-  if (p.text.split(' ').length < 2 && !p.addressed) { chat('sys', `почула «${text}» — незрозуміло, ігнорую`); return; }
-  if (talking) voice.stop();
+  if (echo) { chat('sys', `почула «${text}» — це відлуння Саші, ігнорую`); return; }
+  // «стоп» у довгій фразі: Саша замовкає, підхід закінчується, а фраза йде Саші
+  if (hasStop) { voice.stop(); if (S.inSet) endSet('команда'); }
+  else {
+    if (talking && !p.addressed && words.length < 3) { chat('sys', `почула «${text}» — коротко, поки Саша говорила, ігнорую`); return; }
+    if (S.inSet && !p.addressed) { chat('sys', `почула «${text}» — під час підходу звертайся «Саша, …»`); return; }
+    if (words.length < 2 && !p.addressed) { chat('sys', `почула «${text}» — незрозуміло, ігнорую`); return; }
+  }
+  if (talking) voice.stop();   // вона перебиває — Саша замовкає і слухає
   chat('me', 'Ти: ' + text);
   logLine('Галочка: ' + text);
   askSasha(`Вона щойно сказала: «${text}». Поточна вправа: ${items[S.idx].def.name}, підхід ${S.setNo} з ${settings.sets}, вага ${S.weights[S.idx]}. Відповідай їй і, якщо вона просить щось зробити, вибери action.`);
@@ -122,7 +128,7 @@ function runCmd(cmd) {
     case 'stop': {
       const wasTalking = voice.talking(); voice.stop();
       if (S.inSet || !items[S.idx].def.tracked) endSet('команда');
-      else if (!wasTalking) chat('sys', 'Підхід зараз не йде. «Наступна» — до наступної вправи.');
+      else if (!wasTalking) chat('sys', 'Підхід зараз не йде. Наступна вправа — «наступна». Вимкнути все — ⏹ Завершити.');
       break;
     }
     case 'mute': voice.stop(); break;
@@ -232,7 +238,16 @@ function startSet() {
   if (!S.inSet) { S.inSet = true; sashaSays(`Підхід ${S.setNo}. Поїхали`, 'say'); }
   render();
 }
+let provisionalTimer = null;
 function onRep(rep) {
+  if (!S.inSet && tracker.reps.length === 1) {
+    // один рух ще не підхід (собака, поправила гантель…) — чекаємо другий повтор 10 с
+    clearTimeout(provisionalTimer);
+    provisionalTimer = setTimeout(() => { if (!S.inSet && tracker?.reps.length === 1) { newTracker(); chat('sys', 'Один випадковий рух — не рахую'); render(); } }, 10000);
+    $('metrics').textContent = 'Бачу рух… чекаю другий повтор';
+    return;
+  }
+  clearTimeout(provisionalTimer);
   if (!S.inSet) {
     const last = S.results[S.idx].at(-1);
     // повтори одразу після кінця підходу (≤ 40 с) — це продовження того ж підходу
@@ -287,7 +302,7 @@ async function endSet(reason) {
   render();
 
   const lastOfExercise = isLastSet();
-  const wantComment = def.tracked && (settings.perSet || lastOfExercise) && coach.key;
+  const wantComment = def.tracked && count >= 3 && (settings.perSet || lastOfExercise) && coach.key;
   // кадри: перший, середній, останній повтор у крайній точці + поточний кадр
   const pick = [0, Math.floor(reps.length / 2), reps.length - 1].filter((v, i, a) => a.indexOf(v) === i).map(i => reps[i]?.frame).filter(Boolean);
   pick.push(grabFrame());

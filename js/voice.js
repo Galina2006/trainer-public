@@ -32,7 +32,7 @@ export class Voice {
   }
   stop() { speechSynthesis.cancel(); this.busy = false; this.lastEnd = performance.now(); }
   // Чи говорить Саша зараз або щойно (1,5 с хвіст відлуння)
-  talking() { return this.busy || speechSynthesis.speaking || performance.now() - this.lastEnd < 1500; }
+  talking(tailMs = 1500) { return this.busy || speechSynthesis.speaking || performance.now() - this.lastEnd < tailMs; }
   // Чи схожа фраза на те, що Саша сказала за останні 60 с
   isEcho(text) {
     const words = norm(text).split(' ').filter(w => w.length > 2);
