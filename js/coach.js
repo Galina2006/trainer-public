@@ -15,9 +15,11 @@ const REPLY_SCHEMA = {
     next_reps: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Нова ціль повторів, якщо змінюємо. Інакше null.' },
     rir: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: 'Запас повторів (RIR), якщо вона його назвала. Інакше null.' },
     pain: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Біль, якщо вона про нього сказала, напр. "коліно П 2/10". Інакше null.' },
+    action: { type: 'string', enum: ['none', 'end_set', 'next_exercise', 'extra_set', 'skip_rest', 'add_rest', 'finish_workout'],
+      description: 'Що зробити на сторінці після відповіді: end_set — закінчити підхід; next_exercise — перейти до наступної вправи; extra_set — ще один підхід цієї вправи; skip_rest — пропустити відпочинок; add_rest — додати 30 с відпочинку; finish_workout — закінчити тренування; none — нічого.' },
     report_note: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Коротка нотатка для звіту, якщо є що записати. Інакше null.' },
   },
-  required: ['say', 'next_weight', 'next_reps', 'rir', 'pain', 'report_note'],
+  required: ['say', 'next_weight', 'next_reps', 'rir', 'pain', 'action', 'report_note'],
   additionalProperties: false,
 };
 
@@ -38,6 +40,8 @@ export function systemPrompt(exList) {
 
 Вправи цього тренування і на що дивитися:
 ${ex}
+
+Якщо вона просить щось зробити (наступна вправа, ще підхід, закінчити, більше відпочинку) — виконай через поле action і коротко підтверди в say. Не повторюй її слова і не переказуй свою попередню відповідь. Якщо її фраза дослівно повторює твої попередні слова — це відлуння з динаміка: action none і say порожній рядок.
 
 Відповідь — JSON за схемою. Поле say — те, що прозвучить уголос.`;
 }

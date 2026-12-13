@@ -15,7 +15,7 @@ const SYSTEM = systemPrompt(items.map(i => i.def));
 const S = {
   idx: 0, setNo: 1, side: 'П', running: false, inSet: false, startedAt: null,
   restUntil: 0, results: items.map(() => []), log: [], notes: [], pain: [],
-  weights: items.map(i => i.weight), targets: items.map(i => i.reps),
+  weights: items.map(i => i.weight), targets: items.map(i => i.reps), cost: 0,
 };
 const settings = {
   get sets() { return +(localStorage.getItem('sasha.sets') || defaultSets()); },
@@ -45,8 +45,6 @@ async function sashaSays(text, priority = 'say') {
   if (priority === 'say') chat('sasha', 'Саша: ' + text);
   await voice.speak(text, priority);
 }
-voice.onStart = () => ears.pause();
-voice.onEnd = () => ears.resume();
 
 let asking = false;
 async function askSasha(text, images = []) {
@@ -57,6 +55,7 @@ async function askSasha(text, images = []) {
     applyReply(r);
     logLine('Саша: ' + r.say);
     await sashaSays(r.say);
+    if (pendingAction) { const a = pendingAction; pendingAction = null; runAction(a); }
   } catch (e) {
     const m = e?.status === 401 ? 'Ключ не підходить. Перевір у налаштуваннях.' : e?.status === 429 ? 'Забагато запитів, спробую пізніше.' : (e?.message || String(e));
     chat('sys', 'Помилка: ' + m); $('sayLine').textContent = '';
@@ -71,6 +70,20 @@ function applyReply(r) {
   if (r.pain) S.pain.push(`${items[S.idx].def.short}: ${r.pain}`);
   if (r.report_note) S.notes.push(`${items[S.idx].def.short}: ${r.report_note}`);
   render(); save();
+  // дія — після того, як Саша договорить
+  if (r.action && r.action !== 'none') pendingAction = r.action;
+}
+let pendingAction = null;
+function runAction(a) {
+  chat('sys', 'Дія: ' + a);
+  switch (a) {
+    case 'end_set': if (S.inSet) endSet('команда'); break;
+    case 'next_exercise': pendingNext = false; S.inSet = false; nextExercise(); break;
+    case 'extra_set': S.setNo++; S.side = 'П'; pendingNext = false; S.restUntil = 0; newTracker(); render(); break;
+    case 'skip_rest': if (S.restUntil) S.restUntil = performance.now(); break;
+    case 'add_rest': S.restUntil = Math.max(S.restUntil, performance.now()) + 30000; break;
+    case 'finish_workout': finishWorkout(); break;
+  }
 }
 
 // ---------- голосові команди ----------
@@ -83,18 +96,38 @@ ears.onState = (st) => {
 };
 function onHeard(text) {
   const p = parseUtterance(text);
+  const talking = voice.talking();
+  // Поки Саша говорить — приймаємо тільки команди або «Саша, …» (так можна її перебити).
   if (p.cmd) {
+    if (voice.isEcho(text)) { chat('sys', `почула «${text}» — схоже на відлуння, ігнорую`); return; }
     chat('me', '» ' + text);
-    ({ start: startSet, stop: () => endSet('команда'), next: nextExercise, side: switchSide,
-       mute: () => voice.stop(), repeat: () => sashaSays($('sayLine').textContent), rest: sayRest })[p.cmd]?.();
+    runCmd(p.cmd);
     return;
   }
-  // Під час підходу реагуємо лише на звертання «Саша, …» — щоб не ловити рахунок уголос і дихання.
-  if (S.inSet && !p.addressed) return;
-  if (p.text.split(' ').length < 2 && !p.addressed) return;
+  if (voice.isEcho(text)) { chat('sys', `почула «${text}» — це відлуння Саші, ігнорую`); return; }
+  if (talking && !p.addressed) { chat('sys', `почула «${text}», поки Саша говорила — ігнорую. Перебити: «стоп» або «Саша, …»`); return; }
+  if (S.inSet && !p.addressed) { chat('sys', `почула «${text}» — під час підходу звертайся «Саша, …»`); return; }
+  if (p.text.split(' ').length < 2 && !p.addressed) { chat('sys', `почула «${text}» — незрозуміло, ігнорую`); return; }
+  if (talking) voice.stop();
   chat('me', 'Ти: ' + text);
   logLine('Галочка: ' + text);
-  askSasha(`Вона щойно сказала: «${text}». Поточна вправа: ${items[S.idx].def.name}, підхід ${S.setNo} з ${settings.sets}, вага ${S.weights[S.idx]}. Відповідай їй.`);
+  askSasha(`Вона щойно сказала: «${text}». Поточна вправа: ${items[S.idx].def.name}, підхід ${S.setNo} з ${settings.sets}, вага ${S.weights[S.idx]}. Відповідай їй і, якщо вона просить щось зробити, вибери action.`);
+}
+function runCmd(cmd) {
+  switch (cmd) {
+    case 'stop': {
+      const wasTalking = voice.talking(); voice.stop();
+      if (S.inSet || !items[S.idx].def.tracked) endSet('команда');
+      else if (!wasTalking) chat('sys', 'Підхід зараз не йде. «Наступна» — до наступної вправи.');
+      break;
+    }
+    case 'mute': voice.stop(); break;
+    case 'next': voice.stop(); nextExercise(); break;
+    case 'side': switchSide(); break;
+    case 'start': startSet(); break;
+    case 'repeat': sashaSays($('sayLine').textContent); break;
+    case 'rest': sayRest(); break;
+  }
 }
 function sayRest() {
   const left = Math.ceil((S.restUntil - performance.now()) / 1000);
@@ -141,7 +174,7 @@ function draw(lms) {
   for (const i of [11, 12, 23, 24, 25, 26, 27, 28]) { const p = lms[i]; if ((p.visibility ?? 1) < 0.4) continue; ctx.beginPath(); ctx.arc(p.x * canvas.width, p.y * canvas.height, 6, 0, 7); ctx.fill(); }
 }
 
-let lastVideoTime = -1, lowVisSince = 0, lastVisWarn = 0;
+let lastVideoTime = -1, lowVisSince = 0, lastVisWarn = 0, visWarnedIdx = -1;
 function loop() {
   requestAnimationFrame(loop);
   const now = performance.now();
@@ -168,7 +201,9 @@ function visibility(v, now) {
   $('visWarn').classList.toggle('hidden', !bad);
   if (!bad) { lowVisSince = 0; return; }
   if (!lowVisSince) lowVisSince = now;
-  if (now - lowVisSince > 4000 && now - lastVisWarn > 15000) { lastVisWarn = now; sashaSays('Не бачу тебе повністю. ' + (items[S.idx].def.camera || ''), 'cue'); }
+  // вголос — раз на вправу, або під час підходу не частіше ніж раз на 30 с
+  const ok = S.inSet ? now - lastVisWarn > 30000 : visWarnedIdx !== S.idx;
+  if (now - lowVisSince > 5000 && ok) { lastVisWarn = now; visWarnedIdx = S.idx; sashaSays('Не бачу тебе повністю. ' + (items[S.idx].def.camera || ''), 'cue'); }
 }
 
 // ---------- підходи ----------
@@ -207,9 +242,10 @@ function onRep(rep) {
 async function endSet(reason) {
   clearTimeout(idleTimer);
   const it = items[S.idx], def = it.def;
-  if (def.tracked && (!tracker || !tracker.reps.length)) { if (reason === 'команда') sashaSays('Ще не бачила жодного повтору', 'cue'); return; }
+  if (def.tracked && (!S.inSet || !tracker || !tracker.reps.length)) { if (reason === 'команда') sashaSays('Підхід ще не почався', 'cue'); return; }
   S.inSet = false;
   const reps = def.tracked ? tracker.reps : [];
+  if (def.tracked) newTracker(); // щоб той самий підхід не записався двічі
   const count = def.tracked ? reps.length : +$('manualReps').value || 0;
   const res = { set: S.setNo, side: def.perSide ? S.side : '', reps: count, weight: S.weights[S.idx], rir: null, detail: reps.map(({ frame, ...r }) => r) };
   S.results[S.idx].push(res);
@@ -334,7 +370,9 @@ $('btnDownload').onclick = () => {
 };
 $('btnReset').onclick = () => { if (confirm('Почати нове тренування? Поточний звіт зітреться.')) { localStorage.removeItem('sasha.session'); location.reload(); } };
 
-coach.onCost = (c) => { $('cost').textContent = '$' + c.toFixed(3); };
+coach.cost = S.cost || 0;
+coach.onCost = (c) => { S.cost = c; $('cost').textContent = '$' + c.toFixed(3); save(); };
+$('cost').textContent = '$' + coach.cost.toFixed(3);
 
 // ---------- налаштування ----------
 function openSettings() {
@@ -371,7 +409,7 @@ $('btnForget').onclick = () => { localStorage.removeItem('sasha.key'); $('setKey
 
 // ---------- кнопки ----------
 $('btnStart').onclick = startSet;
-$('btnStop').onclick = () => endSet('команда');
+$('btnStop').onclick = () => runCmd('stop');
 $('btnNext').onclick = nextExercise;
 $('btnSide').onclick = switchSide;
 $('btnManualDone').onclick = () => { S.inSet = true; endSet('команда'); };
