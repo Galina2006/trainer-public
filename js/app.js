@@ -13,7 +13,7 @@ const SYSTEM = systemPrompt(items.map(i => i.def));
 
 // ---------- стан ----------
 const S = {
-  idx: 0, setNo: 1, side: 'П', running: false, inSet: false, startedAt: null,
+  idx: 0, setNo: 1, side: 'П', running: false, inSet: false, startedAt: null, elapsedMs: 0, runStart: null,
   restUntil: 0, results: items.map(() => []), log: [], notes: [], pain: [],
   weights: items.map(i => i.weight), targets: items.map(i => i.reps), cost: 0,
 };
@@ -29,7 +29,7 @@ function save() { localStorage.setItem('sasha.session', JSON.stringify({ ...S, s
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem('sasha.session') || 'null');
-    if (s && Date.now() - s.savedAt < 6 * 3600e3 && s.results?.length === items.length) Object.assign(S, s, { running: false, inSet: false, restUntil: 0 });
+    if (s && Date.now() - s.savedAt < 6 * 3600e3 && s.results?.length === items.length) Object.assign(S, s, { running: false, inSet: false, restUntil: 0, runStart: null, elapsedMs: (s.elapsedMs || 0) + (s.runStart ? Math.max(0, s.savedAt - s.runStart) : 0) });
   } catch {}
 }
 
@@ -237,7 +237,7 @@ function onRep(rep) {
     const last = S.results[S.idx].at(-1);
     // повтори одразу після кінця підходу (≤ 40 с) — це продовження того ж підходу
     // повтори під час відпочинку, ≤ 40 с після кінця підходу — це вона дороблює той самий підхід
-    if (last && last.endedAt && (S.restUntil || pendingNext) && Date.now() - last.endedAt < 40000 && !last.continued) {
+    if (last && last.auto && last.endedAt && (S.restUntil || pendingNext) && Date.now() - last.endedAt < 40000 && !last.continued) {
       continuing = last; last.continued = true;
       if (pendingNext || S.restUntil) undoAdvance();
     } else if (pendingNext) { pendingNext = false; S.setNo++; }   // ще один підхід після останнього
@@ -267,12 +267,12 @@ async function endSet(reason) {
   let count = def.tracked ? reps.length : +$('manualReps').value || 0;
   let res;
   if (continuing) {   // дописуємо до попереднього підходу, а не створюємо новий
-    res = continuing; res.reps += count; count = res.reps; res.endedAt = Date.now();
+    res = continuing; res.reps += count; count = res.reps; res.endedAt = Date.now(); res.auto = reason === 'пауза';
     res.detail = (res.detail || []).concat(reps.map(({ frame, ...r }) => r));
     S.results[S.idx].pop();
     continuing = null;
   } else {
-    res = { set: S.setNo, side: def.perSide ? S.side : '', reps: count, weight: S.weights[S.idx], rir: null, detail: reps.map(({ frame, ...r }) => r), endedAt: Date.now() };
+    res = { set: S.setNo, side: def.perSide ? S.side : '', reps: count, weight: S.weights[S.idx], rir: null, detail: reps.map(({ frame, ...r }) => r), endedAt: Date.now(), auto: reason === 'пауза' };
   }
   S.results[S.idx].push(res);
 
@@ -309,7 +309,7 @@ function advanceSet() {
   const def = items[S.idx].def;
   advSnapshot = { setNo: S.setNo, side: S.side };
   if (def.perSide && S.side === 'П') { S.side = 'Л'; newTracker(); S.restUntil = performance.now() + 20000; restAnnounced = false; render(); return; }
-  if (isLastSet()) { S.restUntil = performance.now() + settings.rest * 1000; restAnnounced = false; pendingNext = true; render(); return; }
+  if (isLastSet()) { S.restUntil = performance.now() + (settings.rest + 30) * 1000; restAnnounced = false; pendingNext = true; render(); return; }
   S.setNo++; S.side = 'П'; newTracker(); S.restUntil = performance.now() + settings.rest * 1000; restAnnounced = false; render();
 }
 let restAnnounced = false, pendingNext = false, warned10 = false, continuing = null, advSnapshot = null;
@@ -317,16 +317,24 @@ function undoAdvance() {
   if (advSnapshot) { S.setNo = advSnapshot.setNo; S.side = advSnapshot.side; }
   pendingNext = false; S.restUntil = 0; restAnnounced = true;
 }
+function elapsed() { return S.elapsedMs + (S.runStart ? Date.now() - S.runStart : 0); }
+let lastClock = '';
+function tickClock() {
+  const sec = Math.floor(elapsed() / 1000);
+  const t = `⏱ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  if (t !== lastClock) { lastClock = t; $('clock').textContent = t; if (sec % 30 === 0) save(); }
+}
 function tickRest(now) {
+  tickClock();
   const el = $('restInfo');
   if (!S.restUntil) { el.textContent = ''; return; }
   const left = Math.ceil((S.restUntil - now) / 1000);
   if (left > 0) {
-    el.textContent = `відпочинок ${left} с`; $('stateLine').textContent = 'Відпочинок';
+    el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; $('stateLine').textContent = pendingNext ? 'Відпочинок · потім «наступна»' : 'Відпочинок';
     if (left === 10 && !warned10 && !asking) { warned10 = true; voice.speak('Ще десять секунд', 'cue'); }
     return;
   }
-  el.textContent = ''; S.restUntil = 0; warned10 = false;
+  el.textContent = ''; S.restUntil = 0; warned10 = false; render();
   if (pendingNext) {
     if (!restAnnounced) { restAnnounced = true; sashaSays(`${items[S.idx].def.short} зроблено. Відпочивай, переходимо за твоєю командою`, 'say'); }
     return;
@@ -334,7 +342,7 @@ function tickRest(now) {
   if (!restAnnounced) {
     restAnnounced = true;
     const def = items[S.idx].def;
-    sashaSays(def.perSide && S.side === 'Л' ? 'Інша нога. Поїхали' : `Підхід ${S.setNo}. Поїхали`, 'say');
+    sashaSays(def.perSide && S.side === 'Л' ? 'Інша нога. Поїхали' : `Відпочинок закінчено. ${S.setNo === 1 ? def.short + ', підхід 1' : 'Підхід ' + S.setNo}. Поїхали`, 'say');
   }
 }
 function switchSide() { S.side = S.side === 'П' ? 'Л' : 'П'; newTracker(); render(); sashaSays(S.side === 'П' ? 'Права нога попереду' : 'Ліва нога попереду', 'cue'); }
@@ -346,7 +354,9 @@ function nextExercise() {
   goTo(S.idx + 1);
 }
 function goTo(i) {
-  S.idx = i; S.setNo = S.results[i].filter(r => !r.side || r.side === 'Л').length + 1; S.side = 'П'; S.inSet = false; S.restUntil = 0; pendingNext = false;
+  const restLeft = S.restUntil > performance.now();
+  S.idx = i; S.setNo = S.results[i].filter(r => !r.side || r.side === 'Л').length + 1; S.side = 'П'; S.inSet = false; pendingNext = false;
+  if (!restLeft) S.restUntil = 0; restAnnounced = false; warned10 = false;
   newTracker(); render(); save();
   const it = items[i], def = it.def;
   sashaSays(`${def.name}. ${it.weight !== '—' ? S.weights[i] + '. ' : ''}${S.targets[i]} повторів. ${def.tracked ? def.camera : 'Цю вправу камера не рахує. Закінчиш підхід — дай знати.'}`, 'say');
@@ -396,7 +406,7 @@ function report() {
   });
   lines.push(`Біль: ${S.pain.join('; ') || 'не було'}`);
   lines.push(`Що незручно/незрозуміло: ${S.notes.join('; ') || '—'}`);
-  const mins = S.startedAt ? Math.round((Date.now() - S.startedAt) / 60000) : 0;
+  const mins = Math.round(elapsed() / 60000);
   lines.push(`Годинник: ${mins} хв (за камерою), пульс —, ккал —`);
   lines.push('RPE 1–10: —');
   lines.push(`Камера: ${coach.model}, $${coach.cost.toFixed(3)}`);
@@ -452,6 +462,7 @@ $('btnForget').onclick = () => { localStorage.removeItem('sasha.key'); $('setKey
 
 // ---------- кнопки ----------
 function quitAll() {
+  if (S.runStart) { S.elapsedMs += Date.now() - S.runStart; S.runStart = null; }
   S.running = false; S.inSet = false; S.restUntil = 0; pendingNext = false; clearTimeout(idleTimer);
   voice.stop(); ears.stop();
   try { video.srcObject?.getTracks().forEach(t => t.stop()); } catch {}
@@ -480,7 +491,7 @@ $('btnBegin').onclick = async () => {
     $('btnBegin').disabled = false; return;
   }
   $('startCover').classList.add('hidden');
-  S.running = true; S.startedAt = S.startedAt || Date.now();
+  S.running = true; S.startedAt = S.startedAt || Date.now(); S.runStart = Date.now();
   if (!ears.supported) chat('sys', 'Розпізнавання мови недоступне в цьому браузері — користуйся кнопками.');
   if (!loopStarted) { loopStarted = true; loop(); }
   if (!coach.key) chat('sys', 'Ключа API ще немає — коментарів Саші не буде, рахунок і підказки працюють. ⚙ → ключ.');
