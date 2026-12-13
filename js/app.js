@@ -131,6 +131,7 @@ function runCmd(cmd) {
     case 'start': startSet(); break;
     case 'repeat': sashaSays($('sayLine').textContent); break;
     case 'rest': sayRest(); break;
+    case 'quit': quitAll(); break;
   }
 }
 function sayRest() {
@@ -178,7 +179,7 @@ function draw(lms) {
   for (const i of [11, 12, 23, 24, 25, 26, 27, 28]) { const p = lms[i]; if ((p.visibility ?? 1) < 0.4) continue; ctx.beginPath(); ctx.arc(p.x * canvas.width, p.y * canvas.height, 6, 0, 7); ctx.fill(); }
 }
 
-let lockedSide = null;
+let lockedSide = null, loopStarted = false;
 let lastVideoTime = -1, lowVisSince = 0, lastVisWarn = 0, visWarnedIdx = -1;
 function loop() {
   requestAnimationFrame(loop);
@@ -350,10 +351,10 @@ function goTo(i) {
   const it = items[i], def = it.def;
   sashaSays(`${def.name}. ${it.weight !== '—' ? S.weights[i] + '. ' : ''}${S.targets[i]} повторів. ${def.tracked ? def.camera : 'Цю вправу камера не рахує. Закінчиш підхід — дай знати.'}`, 'say');
 }
-function finishWorkout() {
-  S.running = false; render(); save();
-  sashaSays('Тренування закінчено. Заминка чотири хвилини, а звіт унизу справа. Скопіюй його мені в чат.', 'say');
+async function finishWorkout() {
   logLine('Тренування закінчено.');
+  await sashaSays('Тренування закінчено. Заминка чотири хвилини, звіт справа внизу.', 'say');
+  quitAll();
 }
 
 // ---------- відображення ----------
@@ -450,6 +451,16 @@ $('btnTest').onclick = async () => {
 $('btnForget').onclick = () => { localStorage.removeItem('sasha.key'); $('setKey').value = ''; $('testResult').textContent = 'Ключ видалено з браузера.'; };
 
 // ---------- кнопки ----------
+function quitAll() {
+  S.running = false; S.inSet = false; S.restUntil = 0; pendingNext = false; clearTimeout(idleTimer);
+  voice.stop(); ears.stop();
+  try { video.srcObject?.getTracks().forEach(t => t.stop()); } catch {}
+  video.srcObject = null; landmarker = null; ctx.clearRect(0, 0, canvas.width, canvas.height);
+  $('startCover').classList.remove('hidden'); $('btnBegin').disabled = false; $('btnBegin').textContent = '▶ Продовжити тренування A';
+  $('beginHint').textContent = 'Камера, мікрофон і голос вимкнені. Звіт — справа внизу.';
+  ears.onState?.(); save(); render();
+}
+$('btnQuit').onclick = quitAll;
 $('btnStart').onclick = startSet;
 $('btnStop').onclick = () => runCmd('stop');
 $('btnNext').onclick = nextExercise;
@@ -471,7 +482,7 @@ $('btnBegin').onclick = async () => {
   $('startCover').classList.add('hidden');
   S.running = true; S.startedAt = S.startedAt || Date.now();
   if (!ears.supported) chat('sys', 'Розпізнавання мови недоступне в цьому браузері — користуйся кнопками.');
-  loop();
+  if (!loopStarted) { loopStarted = true; loop(); }
   if (!coach.key) chat('sys', 'Ключа API ще немає — коментарів Саші не буде, рахунок і підказки працюють. ⚙ → ключ.');
   goTo(S.idx);
 };
