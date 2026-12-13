@@ -328,6 +328,7 @@ function render() {
   const it = items[S.idx], def = it.def;
   $('exName').textContent = def.name;
   $('exMeta').textContent = `${S.weights[S.idx]} · ${S.targets[S.idx]}`;
+  $('exVideo').href = def.video || '#'; $('exFocus').textContent = '🎯 ' + def.focus;
   $('repCount').textContent = tracker?.reps.length ?? 0;
   $('repTarget').textContent = '/ ' + S.targets[S.idx];
   $('setInfo').textContent = `Підхід ${Math.min(S.setNo, settings.sets)} з ${settings.sets}`;
@@ -338,7 +339,7 @@ function render() {
   $('camHint').textContent = def.tracked ? '📷 ' + def.camera : 'Без камери — роби за відео з плану.';
   $('plan').innerHTML = items.map((x, i) => {
     const done = S.results[i].map(r => r.reps + (r.side ? r.side : '')).join(', ');
-    return `<li class="${i === S.idx ? 'cur' : ''} ${i < S.idx && S.results[i].length ? 'done' : ''}" data-i="${i}">${x.def.short} — ${S.weights[i]} · ${S.targets[i]}${done ? ` <span class="muted">[${done}]</span>` : ''}</li>`;
+    return `<li title="${x.def.focus.replace(/"/g, '')}" class="${i === S.idx ? 'cur' : ''} ${i < S.idx && S.results[i].length ? 'done' : ''}" data-i="${i}">${x.def.short} — ${S.weights[i]} · ${S.targets[i]}${done ? ` <span class="muted">[${done}]</span>` : ''}</li>`;
   }).join('');
   $('report').textContent = report();
 }

@@ -9,7 +9,7 @@ export const LM = {
 
 export const EXERCISES = {
   goblet: {
-    id: 'goblet',
+    id: 'goblet', video: 'https://www.youtube.com/watch?v=nfX7IFK9UNI',
     name: 'Присід з гантеллю біля грудей',
     short: 'Гоблет-присід',
     tracked: true,
@@ -32,7 +32,7 @@ export const EXERCISES = {
     },
   },
   rdl: {
-    id: 'rdl',
+    id: 'rdl', video: 'https://www.youtube.com/watch?v=aa57T45iFSE',
     name: 'Румунська тяга з гантелями',
     short: 'Румунська тяга',
     tracked: true,
@@ -54,7 +54,7 @@ export const EXERCISES = {
     },
   },
   hipthrust: {
-    id: 'hipthrust',
+    id: 'hipthrust', video: 'https://www.youtube.com/watch?v=mmscrqxCl8w',
     name: 'Hip thrust з дивана',
     short: 'Hip thrust',
     tracked: true,
@@ -76,7 +76,7 @@ export const EXERCISES = {
     },
   },
   split: {
-    id: 'split',
+    id: 'split', video: 'https://www.youtube.com/watch?v=qW5OGJ62ZjY',
     name: 'Статичний випад (split squat)',
     short: 'Статичний випад',
     tracked: true,
@@ -98,11 +98,11 @@ export const EXERCISES = {
     },
   },
   abduction: {
-    id: 'abduction', name: 'Відведення ноги лежачи з резинкою', short: 'Відведення', tracked: false,
+    id: 'abduction', video: 'https://www.youtube.com/watch?v=kYjqRczyvYg', name: 'Відведення ноги лежачи з резинкою', short: 'Відведення', tracked: false,
     focus: 'Таз складений, носок вперед, не крути стопу вгору.',
   },
   deadbug: {
-    id: 'deadbug', name: 'Dead bug', short: 'Dead bug', tracked: false,
+    id: 'deadbug', video: 'https://www.youtube.com/watch?v=GbSC02oU3To', name: 'Dead bug', short: 'Dead bug', tracked: false,
     focus: 'Поперек притиснутий до підлоги. Довгий видих на кожному русі.',
   },
 };
