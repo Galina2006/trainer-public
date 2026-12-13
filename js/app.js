@@ -371,6 +371,9 @@ $('btnDownload').onclick = () => {
 };
 $('btnReset').onclick = () => { if (confirm('Почати нове тренування? Поточний звіт зітреться.')) { localStorage.removeItem('sasha.session'); location.reload(); } };
 
+// Натиснути на 🎙 — перезапустити мікрофон (на iPad він інколи вимикається сам)
+$('micState').style.cursor = 'pointer';
+$('micState').onclick = () => { if (ears.supported) { ears.stop(); setTimeout(() => ears.start(), 300); chat('sys', 'Мікрофон перезапущено'); } };
 coach.cost = S.cost || 0;
 coach.onCost = (c) => { S.cost = c; $('cost').textContent = '$' + c.toFixed(3); save(); };
 $('cost').textContent = '$' + coach.cost.toFixed(3);
@@ -417,6 +420,9 @@ $('btnManualDone').onclick = () => { S.inSet = true; endSet('команда'); }
 $('askForm').onsubmit = (e) => { e.preventDefault(); const t = $('askInput').value.trim(); if (!t) return; $('askInput').value = ''; chat('me', 'Ти: ' + t); logLine('Галочка: ' + t); askSasha(`Вона написала: «${t}». Поточна вправа: ${items[S.idx].def.name}, підхід ${S.setNo}. Відповідай їй.`); };
 
 $('btnBegin').onclick = async () => {
+  // iPad/Safari: голос і мікрофон дозволяються тільки в момент натискання — вмикаємо одразу, до будь-якого очікування
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch {}
+  if (ears.supported) ears.start();
   $('btnBegin').disabled = true; $('beginHint').textContent = 'Вмикаю камеру і завантажую модель пози…';
   try {
     await Promise.all([startCamera(), initPose()]);
@@ -426,7 +432,7 @@ $('btnBegin').onclick = async () => {
   }
   $('startCover').classList.add('hidden');
   S.running = true; S.startedAt = S.startedAt || Date.now();
-  if (ears.supported) ears.start(); else chat('sys', 'Розпізнавання мови недоступне в цьому браузері. Відкрий у Chrome.');
+  if (!ears.supported) chat('sys', 'Розпізнавання мови недоступне в цьому браузері — користуйся кнопками.');
   loop();
   if (!coach.key) chat('sys', 'Ключа API ще немає — коментарів Саші не буде, рахунок і підказки працюють. ⚙ → ключ.');
   goTo(S.idx);
