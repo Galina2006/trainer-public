@@ -112,10 +112,10 @@ export const WORKOUTS = {
   A: {
     name: 'A — Низ + кор',
     items: [
-      { ex: 'goblet', weight: '11 кг', reps: '12–15', targetReps: 12 },
-      { ex: 'rdl', weight: '2×9 кг', reps: '12–15', targetReps: 12 },
-      { ex: 'hipthrust', weight: '13 кг на тазу', reps: '15–20', targetReps: 15 },
-      { ex: 'split', weight: '2×5 кг', reps: '12/нога', targetReps: 12 },
+      { ex: 'goblet', weight: '10 кг', reps: '12–15', targetReps: 12 },
+      { ex: 'rdl', weight: '2×8 кг', reps: '12–15', targetReps: 12 },
+      { ex: 'hipthrust', weight: '12 кг на тазу (10+2)', reps: '15–20', targetReps: 15 },
+      { ex: 'split', weight: '2×6 кг', reps: '12/нога', targetReps: 12 },
       { ex: 'abduction', weight: 'салатова medium', reps: '20/бік', targetReps: 20 },
       { ex: 'deadbug', weight: '—', reps: '6–8/бік', targetReps: 6 },
     ],
