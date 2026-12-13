@@ -1,0 +1,105 @@
+// Підрахунок повторів, темп, пауза, ключові кадри.
+import { LM } from './exercises.js';
+
+function pt(lms, i, w, h) { const p = lms[i]; return { x: p.x * w, y: p.y * h, v: p.visibility ?? 1 }; }
+function angle(a, b, c) {
+  const v1 = { x: a.x - b.x, y: a.y - b.y }, v2 = { x: c.x - b.x, y: c.y - b.y };
+  const dot = v1.x * v2.x + v1.y * v2.y;
+  const m = Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y) || 1;
+  return Math.acos(Math.max(-1, Math.min(1, dot / m))) * 180 / Math.PI;
+}
+
+// Точки на видимому боці тіла.
+export function sidePoints(lms, w, h) {
+  const score = (s) => ['shoulder', 'hip', 'knee', 'ankle'].reduce((a, k) => a + (lms[LM[k][s]].visibility ?? 0), 0);
+  const s = score(0) >= score(1) ? 0 : 1;
+  const g = (k, side = s) => pt(lms, LM[k][side], w, h);
+  return {
+    side: s,
+    vis: score(s) / 4,
+    shoulder: g('shoulder'), hip: g('hip'), knee: g('knee'), ankle: g('ankle'),
+    kneeOther: g('knee', 1 - s), hipOther: g('hip', 1 - s), ankleOther: g('ankle', 1 - s),
+  };
+}
+
+export function measures(P) {
+  const knee = angle(P.hip, P.knee, P.ankle);
+  const kneeO = angle(P.hipOther, P.kneeOther, P.ankleOther);
+  const hip = angle(P.shoulder, P.hip, P.knee);
+  // нахил корпусу від вертикалі (0 = прямо)
+  const torso = Math.abs(Math.atan2(P.shoulder.x - P.hip.x, P.hip.y - P.shoulder.y) * 180 / Math.PI);
+  // «пряма лінія» плече–таз–коліно для hip thrust: >180 = прогин (таз вище лінії)
+  let hipSigned = hip;
+  const dx = P.knee.x - P.shoulder.x;
+  if (Math.abs(dx) > 1) {
+    const yLine = P.shoulder.y + (P.knee.y - P.shoulder.y) * (P.hip.x - P.shoulder.x) / dx;
+    if (P.hip.y < yLine) hipSigned = 360 - hip; // таз вище лінії плече–коліно = прогин
+  }
+  return { knee, kneeMin: Math.min(knee, kneeO), hip, hipSigned, torso };
+}
+
+export class RepTracker {
+  constructor(ex, onRep) {
+    this.ex = ex; this.onRep = onRep;
+    this.state = 'start'; this.reps = []; this.smooth = null;
+    this.cur = null; this.lastStartT = 0;
+  }
+  value(m) {
+    const j = this.ex.joint;
+    if (j === 'hip' && this.ex.start === 'low') return m.hipSigned;
+    return m[j];
+  }
+  // повертає true — зараховано повтор, 'partial' — неповна амплітуда
+  update(m, t, grabFrame) {
+    const raw = this.value(m);
+    this.smooth = this.smooth == null ? raw : this.smooth * 0.6 + raw * 0.4;
+    const v = this.smooth, ex = this.ex, hi = ex.start === 'high';
+    const past = (x, th) => hi ? x < th : x > th;     // далі від старту, ніж поріг
+    const before = (x, th) => hi ? x > th : x < th;   // ближче до старту
+    if (this.state === 'start') {
+      if (before(v, ex.back)) this.lastStartT = t;    // ще у стартовій позиції
+      if (past(v, ex.enter)) {
+        this.state = 'away';
+        this.cur = { t0: this.lastStartT || t, samples: [], farAngle: v, torsoMax: m.torso, kneeAtFar: m.knee, frame: null, frameAngle: null };
+      } else return false;
+    }
+    const c = this.cur;
+    c.samples.push([t, v]);
+    c.torsoMax = Math.max(c.torsoMax, m.torso);
+    if (hi ? v < c.farAngle : v > c.farAngle) {
+      c.farAngle = v; c.kneeAtFar = m.knee;
+      // кадр у крайній точці; оновлюємо, лише якщо глибше ще на 5°
+      if (past(v, ex.far) && (c.frameAngle == null || Math.abs(v - c.frameAngle) >= 5)) {
+        c.frame = grabFrame?.() ?? c.frame; c.frameAngle = v;
+      }
+    }
+    if (this.state === 'away' && past(v, ex.far)) this.state = 'far';
+    if (this.state === 'far' && before(v, ex.back)) return this.finish(t);
+    if (this.state === 'away' && before(v, ex.enter)) {
+      // повернулась, не дійшовши до низу/верху
+      this.state = 'start'; this.cur = null; this.lastStartT = t;
+      return 'partial';
+    }
+    return false;
+  }
+  finish(t) {
+    const c = this.cur, far = c.farAngle;
+    // «біля крайньої точки» = у межах 8°
+    const near = c.samples.filter(([, v]) => Math.abs(v - far) <= 8);
+    const tReach = near.length ? near[0][0] : t;
+    const tLeave = near.length ? near[near.length - 1][0] : t;
+    const rep = {
+      n: this.reps.length + 1,
+      farAngle: Math.round(far),
+      awaySec: +((tReach - c.t0) / 1000).toFixed(1),
+      holdSec: +((tLeave - tReach) / 1000).toFixed(1),
+      returnSec: +((t - tLeave) / 1000).toFixed(1),
+      torsoMax: Math.round(c.torsoMax),
+      kneeAtFar: Math.round(c.kneeAtFar),
+      frame: c.frame,
+    };
+    this.reps.push(rep); this.state = 'start'; this.cur = null; this.lastStartT = t;
+    this.onRep?.(rep);
+    return true;
+  }
+}

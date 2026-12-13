@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Саша — тренер з камерою</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">Саша <span class="sub">тренер з камерою</span></div>
+  <div class="status">
+    <span id="micState" class="pill" title="Мікрофон">🎙 вимк</span>
+    <span id="cost" class="pill" title="Витрати API за це тренування">$0.000</span>
+    <button id="btnSettings" class="icon" title="Налаштування">⚙</button>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="video-wrap" id="videoWrap">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div id="visWarn" class="vis-warn hidden">Не бачу тебе повністю</div>
+      <div id="startCover" class="cover">
+        <p>Постав мак збоку на 2–3 м, камера на висоті стегон.<br>Звук увімкнено, краще в AirPods.</p>
+        <button id="btnBegin" class="big">▶ Почати тренування A</button>
+        <p class="hint" id="beginHint"></p>
+      </div>
+    </div>
+    <div class="say" id="sayLine"></div>
+  </section>
+
+  <aside class="panel">
+    <div class="card current">
+      <div class="ex-name" id="exName">—</div>
+      <div class="ex-meta" id="exMeta"></div>
+      <div class="counter-row">
+        <div class="counter"><span id="repCount">0</span><small id="repTarget">/ —</small></div>
+        <div class="setinfo">
+          <div id="setInfo">Підхід —</div>
+          <div id="sideInfo" class="side"></div>
+          <div id="restInfo" class="rest"></div>
+        </div>
+      </div>
+      <div class="metrics" id="metrics"></div>
+      <div class="buttons">
+        <button id="btnStart">Старт</button>
+        <button id="btnStop">Стоп</button>
+        <button id="btnSide" class="hidden">Інша нога</button>
+        <button id="btnNext">Наступна ▸</button>
+      </div>
+      <div id="manual" class="manual hidden">
+        <label>Повтори <input id="manualReps" type="number" min="0" max="100" value="0"></label>
+        <button id="btnManualDone">Підхід зроблено</button>
+      </div>
+      <div class="camhint" id="camHint"></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><b>План</b><span class="muted">кажи «наступна», «стоп», «інша нога», «Саша, …»</span></div>
+      <ol id="plan" class="plan"></ol>
+    </div>
+
+    <div class="card">
+      <div class="row"><b>Розмова</b>
+        <form id="askForm" class="ask"><input id="askInput" placeholder="написати Саші…" autocomplete="off"><button>→</button></form>
+      </div>
+      <div id="chat" class="chat"></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><b>Звіт</b>
+        <span><button id="btnCopy">Скопіювати</button> <button id="btnDownload">Зберегти .txt</button> <button id="btnReset" class="ghost">Нове тренування</button></span>
+      </div>
+      <pre id="report" class="report"></pre>
+    </div>
+  </aside>
+</main>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Налаштування</h2>
+    <label>Ключ Anthropic API
+      <input id="setKey" type="password" placeholder="sk-ant-…" autocomplete="off">
+    </label>
+    <p class="hint">Ключ зберігається тільки в цьому браузері (localStorage) і йде тільки на api.anthropic.com.</p>
+    <label>Модель <select id="setModel"></select></label>
+    <label>Голос Саші <select id="setVoice"></select></label>
+    <label>Підходів на вправу <select id="setSets"><option>2</option><option>3</option><option>4</option></select></label>
+    <label>Відпочинок між підходами, с <input id="setRest" type="number" min="30" max="240" step="15" value="75"></label>
+    <label class="check"><input id="setCount" type="checkbox" checked> Рахувати повтори вголос</label>
+    <label class="check"><input id="setPerSet" type="checkbox" checked> Коментар Саші після кожного підходу (вимкнено — тільки після останнього підходу вправи)</label>
+    <div class="buttons">
+      <button type="button" id="btnTest">Перевірити</button>
+      <button type="button" id="btnForget" class="ghost">Видалити ключ</button>
+      <button value="ok" class="primary">Готово</button>
+    </div>
+    <p id="testResult" class="hint"></p>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

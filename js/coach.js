@@ -1,0 +1,102 @@
+// Розмова з Сашею через Claude API (ключ у localStorage цього браузера).
+import Anthropic from '../vendor/anthropic.mjs';
+
+export const MODELS = {
+  'claude-sonnet-5-5': { label: 'Sonnet 5.5 (рекомендовано)', in: 2, out: 10, cacheRead: 0.10, fallback: true },
+  'claude-haiku-5-5': { label: 'Haiku 5.5 (найдешевша)', in: 0.10, out: 0.50, cacheRead: 0.01, fallback: false },
+  'claude-opus-5-5': { label: 'Opus 5.5 (найсильніша)', in: 4, out: 20, cacheRead: 0.20, fallback: true },
+};
+
+const REPLY_SCHEMA = {
+  type: 'object',
+  properties: {
+    say: { type: 'string', description: 'Що Саша каже вголос. 1–3 короткі речення, українською, без списків і символів.' },
+    next_weight: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Нова вага на наступний підхід цієї вправи, якщо змінюємо. Інакше null.' },
+    next_reps: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Нова ціль повторів, якщо змінюємо. Інакше null.' },
+    rir: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: 'Запас повторів (RIR), якщо вона його назвала. Інакше null.' },
+    pain: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Біль, якщо вона про нього сказала, напр. "коліно П 2/10". Інакше null.' },
+    report_note: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Коротка нотатка для звіту, якщо є що записати. Інакше null.' },
+  },
+  required: ['say', 'next_weight', 'next_reps', 'rir', 'pain', 'report_note'],
+  additionalProperties: false,
+};
+
+export function systemPrompt(exList) {
+  const ex = exList.map(e => `• ${e.name}: ${e.focus}`).join('\n');
+  return `Ти — Саша, особистий тренер із силових і постави. Ти бачиш клієнтку через камеру ноутбука під час домашнього тренування і говориш з нею голосом.
+
+Про неї: звертайся «Галочко» або без імені, ніколи «Галю» чи «Галя». Жіночий рід. Ноги дуже сильні, руки й кор слабкі. Праве коліно інколи трохи болить. Гантелі розбірні 1–11 кг на руку плюс пара по 2 кг. Біг — не твоя тема, не коментуй.
+
+Стиль: як живий тренер поруч. Коротко, по суті, тепло, без драматизму і без зайвих застережень. 1–3 речення, бо це озвучується. Без списків, емодзі, лапок, дужок і скорочень — тільки звичайні слова. Числа пиши словами або простими цифрами. Не закінчуй риторичним питанням. Конкретна порада на наступний підхід краща за загальну похвалу.
+
+Правила прогресії:
+— Тиждень 1 калібрувальний. Якщо після підходу запас 5 і більше повторів, одразу важче в цьому ж тренуванні: плюс 2 кг, важча резинка або складніший варіант (пауза 3 с, на одній нозі). Не дотягнула до нижньої межі повторів — крок назад.
+— Біль у коліні більше 3 з 10 — зменш амплітуду або заміни вправу, скажи це прямо.
+— Якщо вона не назвала запас, а тобі треба вирішити про вагу, коротко спитай «скільки ще могла б?» замість поради. Це єдиний випадок, коли можна закінчити питанням.
+
+Камера двовимірна, збоку. Кути — оцінки, похибка 5–10°. Не стверджуй того, чого не видно на кадрах (прогин у попереку, лопатки). Якщо кадри погані або тіло не повністю в кадрі — скажи, як поставити камеру.
+
+Вправи цього тренування і на що дивитися:
+${ex}
+
+Відповідь — JSON за схемою. Поле say — те, що прозвучить уголос.`;
+}
+
+export class Coach {
+  constructor() { this.cost = 0; this.tokens = { in: 0, out: 0 }; this.onCost = null; }
+  get key() { return localStorage.getItem('sasha.key') || ''; }
+  get model() { return localStorage.getItem('sasha.model') || 'claude-sonnet-5-5'; }
+  client() {
+    if (!this.key) throw new Error('Немає ключа API. Натисни ⚙ і встав ключ.');
+    return new Anthropic({ apiKey: this.key, dangerouslyAllowBrowser: true });
+  }
+
+  async ask({ system, log, text, images = [] }) {
+    const content = [];
+    for (const img of images) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } });
+    content.push({ type: 'text', text: `Журнал тренування до цього моменту:\n${log || '(поки порожньо)'}\n\n${text}` });
+    const model = this.model, info = MODELS[model] || MODELS['claude-sonnet-5-5'];
+    const base = {
+      model,
+      max_tokens: 2000,
+      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+      messages: [{ role: 'user', content }],
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: REPLY_SCHEMA } },
+    };
+    const c = this.client();
+    let msg;
+    try {
+      msg = info.fallback
+        ? await c.beta.messages.create({ ...base, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
+        : await c.messages.create(base);
+    } catch (e) {
+      if (e?.status !== 400) throw e;
+      // API не прийняв частину параметрів: спершу без fallback, потім без схеми JSON
+      try { msg = await c.messages.create(base); }
+      catch (e2) {
+        if (e2?.status !== 400) throw e2;
+        msg = await c.messages.create({ ...base, output_config: { effort: 'low' } });
+      }
+    }
+    this.account(msg.usage, info);
+    if (msg.stop_reason === 'refusal') return { say: 'Тут я не можу відповісти. Продовжуємо.' };
+    if (msg.stop_reason === 'max_tokens') return { say: 'Не встигла договорити. Повтори, будь ласка, коротше.' };
+    const txt = msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    try { return JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch { return { say: txt.slice(0, 400) }; }
+  }
+
+  account(u, info) {
+    if (!u) return;
+    const inTok = (u.input_tokens || 0), cw = (u.cache_creation_input_tokens || 0), cr = (u.cache_read_input_tokens || 0), out = (u.output_tokens || 0);
+    this.tokens.in += inTok + cw + cr; this.tokens.out += out;
+    this.cost += (inTok * info.in + cw * info.in * 1.25 + cr * info.cacheRead + out * info.out) / 1e6;
+    this.onCost?.(this.cost, this.tokens);
+  }
+
+  async test() {
+    const c = this.client();
+    const msg = await c.messages.create({ model: this.model, max_tokens: 200, output_config: { effort: 'low' }, messages: [{ role: 'user', content: 'Скажи одним коротким реченням українською: «Саша на звʼязку».' }] });
+    this.account(msg.usage, MODELS[this.model]);
+    return msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
+  }
+}
