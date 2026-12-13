@@ -67,6 +67,7 @@ function applyReply(r) {
   if (r.next_reps) { S.targets[S.idx] = r.next_reps; chat('sys', `Повтори → ${r.next_reps}`); }
   const last = S.results[S.idx].at(-1);
   if (r.rir != null && last) last.rir = r.rir;
+  if (r.set_reps != null && last && r.set_reps > 0) { last.reps = r.set_reps; chat('sys', `Повтори останнього підходу → ${r.set_reps}`); }
   if (r.pain) S.pain.push(`${items[S.idx].def.short}: ${r.pain}`);
   if (r.report_note) S.notes.push(`${items[S.idx].def.short}: ${r.report_note}`);
   render(); save();
@@ -83,6 +84,8 @@ function runAction(a) {
     case 'skip_rest': if (S.restUntil) S.restUntil = performance.now(); break;
     case 'add_rest': S.restUntil = Math.max(S.restUntil, performance.now()) + 30000; break;
     case 'finish_workout': finishWorkout(); break;
+    case 'prev_exercise': if (S.idx > 0) goTo(S.idx - 1); break;
+    case 'continue_set': undoAdvance(); { const l = S.results[S.idx].at(-1); if (l) { continuing = l; l.continued = true; } } S.inSet = true; newTracker(); render(); break;
   }
 }
 
@@ -99,7 +102,8 @@ function onHeard(text) {
   const talking = voice.talking();
   // Поки Саша говорить — приймаємо тільки команди або «Саша, …» (так можна її перебити).
   if (p.cmd) {
-    if (voice.isEcho(text)) { chat('sys', `почула «${text}» — схоже на відлуння, ігнорую`); return; }
+    // команду вважаємо відлунням, лише поки Саша говорить (вона сама інколи вимовляє «наступна»)
+    if (talking && voice.isEcho(text)) { chat('sys', `почула «${text}» — схоже на відлуння, ігнорую`); return; }
     chat('me', '» ' + text);
     runCmd(p.cmd);
     return;
@@ -174,6 +178,7 @@ function draw(lms) {
   for (const i of [11, 12, 23, 24, 25, 26, 27, 28]) { const p = lms[i]; if ((p.visibility ?? 1) < 0.4) continue; ctx.beginPath(); ctx.arc(p.x * canvas.width, p.y * canvas.height, 6, 0, 7); ctx.fill(); }
 }
 
+let lockedSide = null;
 let lastVideoTime = -1, lowVisSince = 0, lastVisWarn = 0, visWarnedIdx = -1;
 function loop() {
   requestAnimationFrame(loop);
@@ -185,11 +190,13 @@ function loop() {
   const lms = res.landmarks?.[0];
   draw(lms);
   const def = items[S.idx].def;
-  if (!def.tracked || !tracker || now < S.restUntil) return;
+  // відпочинок не блокує рахунок: якщо вона продовжує — це продовження / новий підхід
+  if (!def.tracked || !tracker) return;
   if (!lms) return visibility(0, now);
-  const P = sidePoints(lms, video.videoWidth, video.videoHeight);
+  const P = sidePoints(lms, video.videoWidth, video.videoHeight, lockedSide);
   visibility(P.vis, now);
-  if (P.vis < 0.5) return;
+  if (P.vis < 0.4) return;            // кадр поганий — не годуємо лічильник сміттям
+  lockedSide = P.side;
   const m = measures(P);
   const val = Math.round(tracker.value(m));
   $('metrics').textContent = `кут ${val}° · ${tracker.state === 'start' ? 'старт' : tracker.state === 'away' ? 'рух' : 'крайня точка'}`;
@@ -215,7 +222,7 @@ function cue(kind, text) {
 function newTracker() {
   const def = items[S.idx].def;
   tracker = def.tracked ? new RepTracker(def, onRep) : null;
-  lastCue = {};
+  lastCue = {}; lockedSide = null;
 }
 function startSet() {
   if (!S.running) return;
@@ -225,9 +232,19 @@ function startSet() {
   render();
 }
 function onRep(rep) {
-  if (!S.inSet) { S.inSet = true; }
+  if (!S.inSet) {
+    const last = S.results[S.idx].at(-1);
+    // повтори одразу після кінця підходу (≤ 40 с) — це продовження того ж підходу
+    // повтори під час відпочинку, ≤ 40 с після кінця підходу — це вона дороблює той самий підхід
+    if (last && last.endedAt && (S.restUntil || pendingNext) && Date.now() - last.endedAt < 40000 && !last.continued) {
+      continuing = last; last.continued = true;
+      if (pendingNext || S.restUntil) undoAdvance();
+    } else if (pendingNext) { pendingNext = false; S.setNo++; }   // ще один підхід після останнього
+    S.inSet = true; S.restUntil = 0; render();
+  }
   const def = items[S.idx].def, n = tracker.reps.length, target = parseInt(S.targets[S.idx]) || items[S.idx].targetReps;
-  $('repCount').textContent = n;
+  $('repCount').textContent = n + (continuing ? continuing.reps : 0);
+  $('stateLine').textContent = 'Йде підхід';
   const issues = def.checks(rep);
   rep.issues = issues.map(i => i[0]);
   // голос: номер повтору або підказка про техніку (одне за раз)
@@ -236,7 +253,7 @@ function onRep(rep) {
   else if (settings.count) voice.speak(String(n), 'cue');
   $('metrics').textContent = `№${n}: кут ${rep.farAngle}°, ${def.start === 'high' ? 'вниз' : 'вгору'} ${rep.awaySec} с, пауза ${rep.holdSec} с`;
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => endSet('пауза'), 12000);
+  idleTimer = setTimeout(() => endSet('пауза'), 40000);   // запасний варіант; основне — «готово» / «стоп»
 }
 
 async function endSet(reason) {
@@ -246,8 +263,16 @@ async function endSet(reason) {
   S.inSet = false;
   const reps = def.tracked ? tracker.reps : [];
   if (def.tracked) newTracker(); // щоб той самий підхід не записався двічі
-  const count = def.tracked ? reps.length : +$('manualReps').value || 0;
-  const res = { set: S.setNo, side: def.perSide ? S.side : '', reps: count, weight: S.weights[S.idx], rir: null, detail: reps.map(({ frame, ...r }) => r) };
+  let count = def.tracked ? reps.length : +$('manualReps').value || 0;
+  let res;
+  if (continuing) {   // дописуємо до попереднього підходу, а не створюємо новий
+    res = continuing; res.reps += count; count = res.reps; res.endedAt = Date.now();
+    res.detail = (res.detail || []).concat(reps.map(({ frame, ...r }) => r));
+    S.results[S.idx].pop();
+    continuing = null;
+  } else {
+    res = { set: S.setNo, side: def.perSide ? S.side : '', reps: count, weight: S.weights[S.idx], rir: null, detail: reps.map(({ frame, ...r }) => r), endedAt: Date.now() };
+  }
   S.results[S.idx].push(res);
 
   const avg = (k) => reps.length ? +(reps.reduce((a, r) => a + r[k], 0) / reps.length).toFixed(1) : 0;
@@ -281,22 +306,30 @@ function isLastSet() {
 }
 function advanceSet() {
   const def = items[S.idx].def;
+  advSnapshot = { setNo: S.setNo, side: S.side };
   if (def.perSide && S.side === 'П') { S.side = 'Л'; newTracker(); S.restUntil = performance.now() + 20000; restAnnounced = false; render(); return; }
   if (isLastSet()) { S.restUntil = performance.now() + settings.rest * 1000; restAnnounced = false; pendingNext = true; render(); return; }
   S.setNo++; S.side = 'П'; newTracker(); S.restUntil = performance.now() + settings.rest * 1000; restAnnounced = false; render();
 }
-let restAnnounced = false, pendingNext = false, warned10 = false;
+let restAnnounced = false, pendingNext = false, warned10 = false, continuing = null, advSnapshot = null;
+function undoAdvance() {
+  if (advSnapshot) { S.setNo = advSnapshot.setNo; S.side = advSnapshot.side; }
+  pendingNext = false; S.restUntil = 0; restAnnounced = true;
+}
 function tickRest(now) {
   const el = $('restInfo');
   if (!S.restUntil) { el.textContent = ''; return; }
   const left = Math.ceil((S.restUntil - now) / 1000);
   if (left > 0) {
-    el.textContent = `відпочинок ${left} с`;
+    el.textContent = `відпочинок ${left} с`; $('stateLine').textContent = 'Відпочинок';
     if (left === 10 && !warned10 && !asking) { warned10 = true; voice.speak('Ще десять секунд', 'cue'); }
     return;
   }
   el.textContent = ''; S.restUntil = 0; warned10 = false;
-  if (pendingNext) { pendingNext = false; nextExercise(); return; }
+  if (pendingNext) {
+    if (!restAnnounced) { restAnnounced = true; sashaSays(`${items[S.idx].def.short} зроблено. Відпочивай, переходимо за твоєю командою`, 'say'); }
+    return;
+  }
   if (!restAnnounced) {
     restAnnounced = true;
     const def = items[S.idx].def;
@@ -306,7 +339,7 @@ function tickRest(now) {
 function switchSide() { S.side = S.side === 'П' ? 'Л' : 'П'; newTracker(); render(); sashaSays(S.side === 'П' ? 'Права нога попереду' : 'Ліва нога попереду', 'cue'); }
 
 function nextExercise() {
-  clearTimeout(idleTimer);
+  clearTimeout(idleTimer); continuing = null;
   if (S.inSet && tracker?.reps.length) { endSet('команда'); return; }
   if (S.idx >= items.length - 1) { finishWorkout(); return; }
   goTo(S.idx + 1);
@@ -315,7 +348,7 @@ function goTo(i) {
   S.idx = i; S.setNo = S.results[i].filter(r => !r.side || r.side === 'Л').length + 1; S.side = 'П'; S.inSet = false; S.restUntil = 0; pendingNext = false;
   newTracker(); render(); save();
   const it = items[i], def = it.def;
-  sashaSays(`${def.name}. ${it.weight !== '—' ? S.weights[i] + '. ' : ''}${S.targets[i]} повторів. ${def.tracked ? def.camera : 'Цю вправу камера не рахує, скажи «готово», коли закінчиш.'}`, 'say');
+  sashaSays(`${def.name}. ${it.weight !== '—' ? S.weights[i] + '. ' : ''}${S.targets[i]} повторів. ${def.tracked ? def.camera : 'Цю вправу камера не рахує. Закінчиш підхід — дай знати.'}`, 'say');
 }
 function finishWorkout() {
   S.running = false; render(); save();
@@ -329,7 +362,12 @@ function render() {
   $('exName').textContent = def.name;
   $('exMeta').textContent = `${S.weights[S.idx]} · ${S.targets[S.idx]}`;
   $('exVideo').href = def.video || '#'; $('exFocus').textContent = '🎯 ' + def.focus;
-  $('repCount').textContent = tracker?.reps.length ?? 0;
+  const lastRes = S.results[S.idx].at(-1);
+  const live = tracker?.reps.length ?? 0;
+  $('repCount').textContent = live ? live + (continuing ? continuing.reps : 0) : (lastRes && !S.inSet ? lastRes.reps : 0);
+  $('repCount').style.opacity = live || S.inSet ? 1 : 0.45;
+  $('setsDone').textContent = S.results[S.idx].length ? 'Зроблено: ' + S.results[S.idx].map(r => r.reps + (r.side || '')).join(' · ') : '';
+  $('stateLine').textContent = S.inSet ? 'Йде підхід' : pendingNext ? 'Вправа готова — «наступна»' : S.restUntil ? 'Відпочинок' : 'Чекаю на тебе';
   $('repTarget').textContent = '/ ' + S.targets[S.idx];
   $('setInfo').textContent = `Підхід ${Math.min(S.setNo, settings.sets)} з ${settings.sets}`;
   $('sideInfo').textContent = def.perSide ? `${S.side === 'П' ? 'Права' : 'Ліва'} нога попереду` : '';
@@ -442,3 +480,12 @@ load();
 newTracker();
 render();
 $('beginHint').textContent = S.log.length ? 'Знайдено незакінчене тренування — продовжимо з того ж місця.' : '';
+
+// Для автотестів: ?debug у адресі
+if (location.search.includes('debug')) {
+  window.__dbg = {
+    S, endSet, runCmd, tickRestNow: () => { S.restUntil = performance.now() - 1; },
+    rep: (r = { farAngle: 85, awaySec: 3, holdSec: 2, returnSec: 1, torsoMax: 20, kneeAtFar: 85 }) => { if (!tracker) newTracker(); tracker.reps.push({ ...r }); onRep(tracker.reps.at(-1)); },
+    state: () => ({ idx: S.idx, setNo: S.setNo, inSet: S.inSet, pendingNext, results: S.results[S.idx].map(r => r.reps), count: $('repCount').textContent, line: $('stateLine').textContent, done: $('setsDone').textContent }),
+  };
+}

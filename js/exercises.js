@@ -15,9 +15,9 @@ export const EXERCISES = {
     tracked: true,
     joint: 'knee',            // кут стегно–коліно–гомілка
     start: 'high',
-    enter: 150,               // нижче цього — почався рух вниз
-    far: 120,                 // нижче цього — дійшла до низу
-    back: 160,                // вище цього — повтор завершено
+    enter: 140,               // нижче цього — почався рух вниз
+    far: 115,                 // нижче цього — дійшла до низу
+    back: 148,                // вище цього — повтор завершено (від втоми ноги не випрямляються до кінця)
     targetAwaySec: 3,         // 3 с вниз
     targetHoldSec: 2,         // 2 с пауза внизу
     camera: 'Камера збоку, на висоті стегон, 2–3 м. Ти повністю в кадрі.',
@@ -38,9 +38,9 @@ export const EXERCISES = {
     tracked: true,
     joint: 'hip',             // кут плече–таз–коліно
     start: 'high',
-    enter: 155,
-    far: 120,
-    back: 160,
+    enter: 150,
+    far: 125,
+    back: 155,
     targetAwaySec: 2,
     targetHoldSec: 0,
     camera: 'Камера строго збоку, на висоті стегон. Видно від голови до стоп.',
@@ -62,7 +62,7 @@ export const EXERCISES = {
     start: 'low',
     enter: 135,               // вище цього — пішла вгору
     far: 158,                 // вище цього — нагорі
-    back: 125,                // нижче цього — повтор завершено
+    back: 128,                // нижче цього — повтор завершено
     targetAwaySec: 0,
     targetHoldSec: 2,         // 2 с нагорі
     camera: 'Камера збоку від дивана, низько — на рівні сидіння. Видно плечі, таз і коліна.',
@@ -82,9 +82,9 @@ export const EXERCISES = {
     tracked: true,
     joint: 'kneeMin',         // менший з двох кутів колін
     start: 'high',
-    enter: 150,
-    far: 110,
-    back: 155,
+    enter: 145,
+    far: 115,
+    back: 150,
     targetAwaySec: 2,
     targetHoldSec: 0,
     perSide: true,

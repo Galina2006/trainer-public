@@ -10,13 +10,16 @@ function angle(a, b, c) {
 }
 
 // Точки на видимому боці тіла.
-export function sidePoints(lms, w, h) {
+// prefSide — бік, обраний раніше: міняємо, лише якщо інший помітно краще (інакше кути «стрибають»).
+export function sidePoints(lms, w, h, prefSide = null) {
   const score = (s) => ['shoulder', 'hip', 'knee', 'ankle'].reduce((a, k) => a + (lms[LM[k][s]].visibility ?? 0), 0);
-  const s = score(0) >= score(1) ? 0 : 1;
+  const minVis = (s) => Math.min(...['shoulder', 'hip', 'knee', 'ankle'].map(k => lms[LM[k][s]].visibility ?? 0));
+  let s = score(0) >= score(1) ? 0 : 1;
+  if (prefSide != null && score(prefSide) + 0.6 >= score(1 - prefSide)) s = prefSide;
   const g = (k, side = s) => pt(lms, LM[k][side], w, h);
   return {
     side: s,
-    vis: score(s) / 4,
+    vis: minVis(s),
     shoulder: g('shoulder'), hip: g('hip'), knee: g('knee'), ankle: g('ankle'),
     kneeOther: g('knee', 1 - s), hipOther: g('hip', 1 - s), ankleOther: g('ankle', 1 - s),
   };
@@ -57,7 +60,9 @@ export class RepTracker {
     const past = (x, th) => hi ? x < th : x > th;     // далі від старту, ніж поріг
     const before = (x, th) => hi ? x > th : x < th;   // ближче до старту
     if (this.state === 'start') {
-      if (before(v, ex.back)) this.lastStartT = t;    // ще у стартовій позиції
+      // старт руху = останній момент біля «верхньої» точки (у межах 8° від неї)
+      if (this.topV == null || (hi ? v > this.topV : v < this.topV)) this.topV = v;
+      if (Math.abs(v - this.topV) <= 8) this.lastStartT = t;
       if (past(v, ex.enter)) {
         this.state = 'away';
         this.cur = { t0: this.lastStartT || t, samples: [], farAngle: v, torsoMax: m.torso, kneeAtFar: m.knee, frame: null, frameAngle: null };
@@ -77,7 +82,7 @@ export class RepTracker {
     if (this.state === 'far' && before(v, ex.back)) return this.finish(t);
     if (this.state === 'away' && before(v, ex.enter)) {
       // повернулась, не дійшовши до низу/верху
-      this.state = 'start'; this.cur = null; this.lastStartT = t;
+      this.state = 'start'; this.cur = null; this.lastStartT = t; this.topV = null;
       return 'partial';
     }
     return false;
@@ -98,7 +103,12 @@ export class RepTracker {
       kneeAtFar: Math.round(c.kneeAtFar),
       frame: c.frame,
     };
-    this.reps.push(rep); this.state = 'start'; this.cur = null; this.lastStartT = t;
+    this.state = 'start'; this.cur = null; this.lastStartT = t; this.topV = null;
+    // відсіюємо «повтори» зі сміттєвих кадрів: занадто швидкі або з неможливими кутами
+    const tooFast = rep.awaySec + rep.holdSec + rep.returnSec < 0.9;
+    const weird = this.ex.start === 'high' ? (rep.farAngle < 40 || rep.torsoMax > 100) : rep.farAngle > 215;
+    if (tooFast || weird) { this.junk = (this.junk || 0) + 1; return 'junk'; }
+    this.reps.push(rep);
     this.onRep?.(rep);
     return true;
   }

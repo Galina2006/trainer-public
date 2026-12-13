@@ -40,3 +40,4 @@ dialog .check { display:flex; gap:8px; align-items:flex-start; font-size:14px; }
 .hidden { display:none !important; }
 @media (max-width: 1000px) { main { grid-template-columns: 1fr; } .panel { padding:0 12px 12px; } .stage { height:60vh; } }
 .ex-how { font-size:13px; color:var(--muted); margin-top:4px; } .ex-how a { color:var(--accent); font-weight:600; margin-right:6px; }
+.state { font-size:16px; font-weight:600; color:var(--text); } .done { font-size:15px; color:var(--accent); }
