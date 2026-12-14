@@ -38,6 +38,7 @@ const settings = {
   get count() { return localStorage.getItem('sasha.count') !== '0'; },
   get perSet() { return localStorage.getItem('sasha.perSet') === '1'; },   // коментар після кожного підходу — тільки якщо увімкнула
 };
+let reachedTarget = false;
 let tracker = null, landmarker = null, lastCue = {}, idleTimer = null;
 
 function save() { localStorage.setItem(SESSION_KEY, JSON.stringify({ ...S, savedAt: Date.now() })); }
@@ -280,7 +281,7 @@ function cue(kind, text) {
 function newTracker() {
   const def = items[S.idx].def;
   tracker = def.tracked ? new RepTracker(def, onRep) : null;
-  lastCue = {}; lockedSide = null;
+  lastCue = {}; lockedSide = null; reachedTarget = false;
 }
 function startSet() {
   if (!S.running) return;
@@ -309,17 +310,27 @@ function onRep(rep) {
     } else if (pendingNext) { pendingNext = false; S.setNo++; }   // ще один підхід після останнього
     S.inSet = true; S.restUntil = 0; render();
   }
-  const def = items[S.idx].def, n = tracker.reps.length, target = parseInt(S.targets[S.idx]) || items[S.idx].targetReps;
-  $('repCount').textContent = n + (continuing ? continuing.reps : 0);
+  const def = items[S.idx].def, n = tracker.reps.length + (continuing ? continuing.reps : 0);
+  // ціль — верхня межа діапазону («10–12» → 12)
+  const target = Math.max(...(String(S.targets[S.idx]).match(/\d+/g) || [items[S.idx].targetReps]).map(Number));
+  const doneNow = n >= target && !reachedTarget;
+  if (doneNow) reachedTarget = true;
+  $('repCount').textContent = n;
   $('stateLine').textContent = 'Йде підхід';
   const issues = def.checks(rep);
   rep.issues = issues.map(i => i[0]);
   // голос: номер повтору або підказка про техніку (одне за раз)
   const fresh = issues.find(i => !lastCue[i[0]]);
-  if (fresh) cue(fresh[0], fresh[1]);
+  if (doneNow) {
+    // ціль виконана — Саша зупиняє; підхід закривається сам за 2 с
+    voice.stop(); sashaSays('Досить, молодець', 'say');
+    clearTimeout(idleTimer); const i0 = S.idx;
+    setTimeout(() => { if (S.inSet && S.idx === i0) endSet('ціль'); }, 2000);
+  }
+  else if (fresh) cue(fresh[0], fresh[1]);
   else if (n === target - 3) sashaSays('Ще три', 'cue');
   else if (settings.count) voice.speak(String(n), 'cue');
-  if (def.phase && n >= target) { clearTimeout(idleTimer); setTimeout(() => { if (S.inSet) endSet('ціль'); }, 1500); }
+  if (doneNow) return;
   $('metrics').textContent = `№${n}: кут ${rep.farAngle}°, ${def.start === 'high' ? 'вниз' : 'вгору'} ${rep.awaySec} с, пауза ${rep.holdSec} с`;
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => endSet('пауза'), 40000);   // запасний варіант; основне — «готово» / «стоп»
