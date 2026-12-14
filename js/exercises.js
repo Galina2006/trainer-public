@@ -1,10 +1,12 @@
 // Вправи і правила розпізнавання.
 // Кути рахуються в градусах по точках MediaPipe Pose (вид збоку).
-// start: 'high' — рух починається з великого кута (присід, тяга);
+// start: 'high' — рух починається з великого кута (присід, тяга, віджимання — лікоть прямий);
+// points — які точки мають бути видно (за замовчуванням ноги; для рук — плече, лікоть, кисть).
+// perSide + sideWord — «нога попереду» / «рука» / «бік»; timed — секунди для вправ на час.
 //        'low'  — з малого (hip thrust: таз унизу, рух угору).
 
 export const LM = {
-  shoulder: [11, 12], hip: [23, 24], knee: [25, 26], ankle: [27, 28], ear: [7, 8],
+  shoulder: [11, 12], hip: [23, 24], knee: [25, 26], ankle: [27, 28], ear: [7, 8], elbow: [13, 14], wrist: [15, 16],
 };
 
 export const EXERCISES = {
@@ -105,9 +107,148 @@ export const EXERCISES = {
     id: 'deadbug', video: 'https://www.youtube.com/watch?v=GbSC02oU3To', name: 'Dead bug', short: 'Dead bug', tracked: false,
     focus: 'Поперек притиснутий до підлоги. Довгий видих на кожному русі.',
   },
+  // ---------- B і C ----------
+  trx: {
+    id: 'trx', video: 'https://www.youtube.com/watch?v=yCuSGoe1gjY',
+    name: 'Тяга на TRX', short: 'Тяга TRX', tracked: true,
+    joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'high', enter: 140, far: 100, back: 150, maxTorso: 120,
+    targetAwaySec: 1, targetHoldSec: 1,
+    camera: 'Камера строго збоку, на висоті грудей. Видно від голови до пʼят і руку з ручкою.',
+    focus: 'Спершу рух лопаток, потім рук. Відчуття — між лопатками і під пахвами, не в біцепсі. Тіло — дошка, сідниці стиснуті весь підхід.',
+    checks(rep) {
+      const out = [];
+      if (rep.farAngle > 95) out.push(['depth', 'Груди до ручок, лікті далі назад']);
+      if (rep.returnSec < 1) out.push(['tempo', 'Повільніше вниз, не падай']);
+      return out;
+    },
+  },
+  trxwide: {
+    id: 'trxwide', video: 'https://www.youtube.com/watch?v=yCuSGoe1gjY',
+    name: 'Тяга на TRX широким хватом', short: 'Тяга TRX широка', tracked: true,
+    joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'high', enter: 140, far: 105, back: 150, maxTorso: 120,
+    targetAwaySec: 1, targetHoldSec: 1,
+    camera: 'Камера строго збоку, на висоті грудей. Видно від голови до пʼят і руку з ручкою.',
+    focus: 'Лікті в сторони на рівні плечей, лопатки разом нагорі. Відчуття — задня частина плечей і між лопатками. Тіло — дошка.',
+    checks(rep) {
+      const out = [];
+      if (rep.farAngle > 100) out.push(['depth', 'Вище, лопатки разом']);
+      if (rep.returnSec < 1) out.push(['tempo', 'Повільніше вниз']);
+      return out;
+    },
+  },
+  dbrow: {
+    id: 'dbrow', video: 'https://www.youtube.com/watch?v=OG5S3x7T8QQ',
+    name: 'Тяга гантелі однією рукою з опорою', short: 'Тяга гантелі', tracked: true,
+    joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'high', enter: 140, far: 100, back: 150, maxTorso: 130,
+    targetAwaySec: 1, targetHoldSec: 1, perSide: true, sideWord: 'рука',
+    camera: 'Камера збоку, робоча рука ближче до камери. На іншу руку — розвернись іншим боком.',
+    focus: 'Тягнеш ліктем, кисть — просто гачок. Лікоть до кишені. Відчуття — збоку спини під пахвою. Спина рівна, корпус не крутиться.',
+    checks(rep) {
+      const out = [];
+      if (rep.farAngle > 95) out.push(['depth', 'Лікоть вище, до кишені']);
+      if (rep.returnSec < 1) out.push(['tempo', 'Повільніше вниз']);
+      return out;
+    },
+  },
+  pushup: {
+    id: 'pushup', video: 'https://www.youtube.com/watch?v=GzZwCXMOuYU',
+    name: 'Віджимання від столу', short: 'Віджимання', tracked: true,
+    joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'high', enter: 145, far: 110, back: 155, maxTorso: 130,
+    targetAwaySec: 2, targetHoldSec: 0,
+    camera: 'Камера строго збоку, на висоті столу. Видно від голови до пʼят.',
+    focus: 'Тіло — одна дошка від пʼят до голови: сідниці й живіт напружені. Торкаєшся стола грудьми, а не носом. Лікті під 45° до тіла.',
+    checks(rep) {
+      const out = [];
+      if (rep.farAngle > 100) out.push(['depth', 'Нижче, грудьми до стола']);
+      if (rep.awaySec < this.targetAwaySec - 0.7) out.push(['tempo', 'Повільніше вниз, дві секунди']);
+      return out;
+    },
+  },
+  facepull: {
+    id: 'facepull', video: 'https://www.youtube.com/watch?v=MJEKj5KnW88',
+    name: 'Face pull з резинкою', short: 'Face pull', tracked: true,
+    joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'high', enter: 140, far: 100, back: 150,
+    targetAwaySec: 1, targetHoldSec: 1,
+    camera: 'Камера збоку, на висоті плечей. Видно руку від плеча до кисті.',
+    focus: 'Тягни до очей, лікті високо і в сторони, наприкінці кисті назад. Відчуття — задня частина плечей і між лопатками. Шия розслаблена, плечі не до вух.',
+    checks(rep) {
+      const out = [];
+      if (rep.holdSec < this.targetHoldSec - 0.7) out.push(['hold', 'Затримайся на секунду біля обличчя']);
+      return out;
+    },
+  },
+  press: {
+    id: 'press', video: 'https://www.youtube.com/watch?v=MMjBnEBnZKM',
+    name: 'Жим гантелей сидячи', short: 'Жим сидячи', tracked: true,
+    joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'low', enter: 115, far: 150, back: 110,
+    targetAwaySec: 1, targetHoldSec: 0,
+    camera: 'Камера збоку, на висоті плечей. Видно руку від плеча до кисті і спинку стільця.',
+    focus: 'Ребра «закриті», поперек на спинці весь час. Плечі вниз від вух. Гантелі над плечима, не перед обличчям.',
+    checks(rep) {
+      const out = [];
+      if (rep.farAngle < 155) out.push(['top', 'Вище, руки майже прямі']);
+      if (rep.returnSec < 1) out.push(['tempo', 'Повільніше вниз']);
+      return out;
+    },
+  },
+  ytw: {
+    id: 'ytw', video: 'https://www.youtube.com/watch?v=QdGTI4Lshg4', name: 'Y-T-W лежачи', short: 'Y-T-W', tracked: false,
+    focus: 'Відчуття — між лопатками і нижче. Висота неважлива: 2–3 см правильно краще за 10 см поперком. Лоб на рушнику, шия довга.',
+  },
+  sideplank: {
+    id: 'sideplank', video: 'https://www.youtube.com/watch?v=ribtncUfriU', name: 'Бокова планка з колін', short: 'Бокова планка', tracked: false,
+    timed: 25, perSide: true, sideWord: 'бік',
+    focus: 'Таз штовхай до стелі, тіло пряме, якщо глянути зверху. Відчуття — бік живота, а не плече. Лікоть під плечем.',
+  },
+  thrust1: {
+    id: 'thrust1', video: 'https://www.youtube.com/watch?v=38xkzFdzJ20',
+    name: 'Hip thrust на одній нозі з дивана', short: 'Thrust на одній нозі', tracked: true,
+    joint: 'hip', start: 'low', enter: 135, far: 158, back: 128,
+    targetAwaySec: 0, targetHoldSec: 2, perSide: true, sideWord: 'нога',
+    camera: 'Камера збоку від дивана, низько. Робоча нога ближче до камери; на іншу ногу — розвернись.',
+    focus: 'Горить сідниця робочої ноги. Таз рівний, як стіл, не завалюється. Друга нога не допомагає махом. Нагорі 2 с.',
+    checks(rep) {
+      const out = [];
+      if (rep.farAngle < 164) out.push(['top', 'Таз вище, до прямої лінії']);
+      else if (rep.farAngle > 190) out.push(['arch', 'Ребра вниз, не прогинайся']);
+      if (rep.holdSec < this.targetHoldSec - 0.7) out.push(['hold', 'Затримайся нагорі дві секунди']);
+      return out;
+    },
+  },
+  stepup: {
+    id: 'stepup', video: 'https://www.youtube.com/watch?v=vOiHvzj5XhA',
+    name: 'Зашагування на опору без ваги', short: 'Зашагування', tracked: true,
+    joint: 'kneeMin', start: 'low', enter: 140, far: 160, back: 136,
+    targetAwaySec: 1, targetHoldSec: 0, perSide: true, sideWord: 'нога',
+    camera: 'Камера збоку від степу, на висоті стегон. Видно обидві ноги і степ.',
+    focus: 'Коліно робочої ноги весь час над другим-третім пальцем. Відштовхуєшся робочою ногою, а не задньою. Вниз повільно, 3 с — у цьому вся користь і захист коліна.',
+    checks(rep) {
+      const out = [];
+      if (rep.returnSec < 1) out.push(['tempo', 'Вниз повільніше, три секунди']);
+      return out;
+    },
+  },
+  pallof: {
+    id: 'pallof', video: 'https://www.youtube.com/watch?v=y1fOBVtANdM', name: 'Pallof press на колінах', short: 'Pallof press', tracked: false,
+    perSide: true, sideWord: 'бік',
+    focus: 'Корпус нерухомий, рухаються лише руки. Відчуття — бік живота, протилежний дверям. Сідниці стиснуті.',
+  },
+  birddog: {
+    id: 'birddog', video: 'https://www.youtube.com/watch?v=xEDnlOxeJH4', name: 'Bird dog', short: 'Bird dog', tracked: false,
+    focus: 'Тягнись рукою і пʼяткою в протилежні сторони, як струна, а не вгору. Таз нерухомий. Пауза 2 с.',
+  },
+  wallangels: {
+    id: 'wallangels', video: 'https://www.youtube.com/watch?v=1UU4VvklQ44', name: 'Wall angels', short: 'Wall angels', tracked: false,
+    focus: 'Поперек і потилиця не відриваються від стіни. Амплітуда виросте сама.',
+  },
+  farmer: {
+    id: 'farmer', video: 'https://www.youtube.com/watch?v=lLAw6fUccKA', name: 'Прогулянка фермера', short: 'Фермер', tracked: false,
+    timed: 40,
+    focus: 'Ходи так, ніби на голові книга: високо, рівно, плечі назад. Гантелі не тягнуть плечі вперед.',
+  },
 };
 
-// Тренування A (ПТ). Підходи: Т1 — 2, Т2–Т3 — 3, Т4 — 2.
+// A — ПТ, B — СР, C — ПН. Підходи: Т1 — 2, Т2–Т3 — 3, Т4 — 2.
 export const WORKOUTS = {
   A: {
     name: 'A — Низ + кор',
@@ -120,7 +261,34 @@ export const WORKOUTS = {
       { ex: 'deadbug', weight: '—', reps: '6–8/бік', targetReps: 6 },
     ],
   },
+  B: {
+    name: 'B — Спина + верх + кор',
+    items: [
+      { ex: 'trx', weight: 'кут ~45°', reps: '8–12', targetReps: 8 },
+      { ex: 'dbrow', weight: '4 кг', reps: '10–12/рука', targetReps: 10 },
+      { ex: 'pushup', weight: 'стіл', reps: '6–10', targetReps: 6 },
+      { ex: 'facepull', weight: 'довга синя 7 кг', reps: '12–15', targetReps: 12 },
+      { ex: 'press', weight: '2×2 кг', reps: '8–12', targetReps: 8 },
+      { ex: 'ytw', weight: '—', reps: '6 кожної літери', targetReps: 6 },
+      { ex: 'sideplank', weight: '—', reps: '20–30 с/бік', targetReps: 25 },
+    ],
+  },
+  C: {
+    name: 'C — Все тіло + постава',
+    items: [
+      { ex: 'thrust1', weight: '6 кг на тазу', reps: '12–15/нога', targetReps: 12 },
+      { ex: 'trxwide', weight: 'кут ~45°', reps: '10–12', targetReps: 10 },
+      { ex: 'stepup', weight: 'без ваги, степ 20 см', reps: '10–12/нога', targetReps: 10 },
+      { ex: 'pallof', weight: 'довга синя 7 кг', reps: '10/бік', targetReps: 10 },
+      { ex: 'birddog', weight: '—', reps: '6–8/бік', targetReps: 6 },
+      { ex: 'wallangels', weight: '—', reps: '10', targetReps: 10 },
+      { ex: 'farmer', weight: '2×8 кг', reps: '40 с', targetReps: 40 },
+    ],
+  },
 };
+
+// тренування за днем тижня: ПН — C, СР — B, ПТ — A; в інші дні — A
+export function workoutForDay(date = new Date()) { return { 1: 'C', 3: 'B', 5: 'A' }[date.getDay()] || 'A'; }
 
 export function defaultSets(date = new Date()) {
   // Т1 14–20.12.2026: 2; Т2–Т3: 3; Т4 04–10.01.2027: 2

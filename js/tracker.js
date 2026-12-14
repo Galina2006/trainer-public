@@ -11,9 +11,9 @@ function angle(a, b, c) {
 
 // Точки на видимому боці тіла.
 // prefSide — бік, обраний раніше: міняємо, лише якщо інший помітно краще (інакше кути «стрибають»).
-export function sidePoints(lms, w, h, prefSide = null) {
-  const score = (s) => ['shoulder', 'hip', 'knee', 'ankle'].reduce((a, k) => a + (lms[LM[k][s]].visibility ?? 0), 0);
-  const minVis = (s) => Math.min(...['shoulder', 'hip', 'knee', 'ankle'].map(k => lms[LM[k][s]].visibility ?? 0));
+export function sidePoints(lms, w, h, prefSide = null, keys = ['shoulder', 'hip', 'knee', 'ankle']) {
+  const score = (s) => keys.reduce((a, k) => a + (lms[LM[k][s]].visibility ?? 0), 0);
+  const minVis = (s) => Math.min(...keys.map(k => lms[LM[k][s]].visibility ?? 0));
   let s = score(0) >= score(1) ? 0 : 1;
   if (prefSide != null && score(prefSide) + 0.6 >= score(1 - prefSide)) s = prefSide;
   const g = (k, side = s) => pt(lms, LM[k][side], w, h);
@@ -22,6 +22,7 @@ export function sidePoints(lms, w, h, prefSide = null) {
     vis: minVis(s),
     shoulder: g('shoulder'), hip: g('hip'), knee: g('knee'), ankle: g('ankle'),
     kneeOther: g('knee', 1 - s), hipOther: g('hip', 1 - s), ankleOther: g('ankle', 1 - s),
+    elbow: g('elbow'), wrist: g('wrist'),
   };
 }
 
@@ -38,7 +39,8 @@ export function measures(P) {
     const yLine = P.shoulder.y + (P.knee.y - P.shoulder.y) * (P.hip.x - P.shoulder.x) / dx;
     if (P.hip.y < yLine) hipSigned = 360 - hip; // таз вище лінії плече–коліно = прогин
   }
-  return { knee, kneeMin: Math.min(knee, kneeO), hip, hipSigned, torso };
+  const elbow = angle(P.shoulder, P.elbow, P.wrist);   // 180 = рука пряма
+  return { knee, kneeMin: Math.min(knee, kneeO), hip, hipSigned, torso, elbow };
 }
 
 export class RepTracker {
@@ -106,7 +108,7 @@ export class RepTracker {
     this.state = 'start'; this.cur = null; this.lastStartT = t; this.topV = null;
     // відсіюємо «повтори» зі сміттєвих кадрів: занадто швидкі або з неможливими кутами
     const tooFast = rep.awaySec + rep.holdSec + rep.returnSec < 0.9;
-    const weird = this.ex.start === 'high' ? (rep.farAngle < 40 || rep.torsoMax > 100) : rep.farAngle > 215;
+    const weird = this.ex.start === 'high' ? (rep.farAngle < 40 || rep.torsoMax > (this.ex.maxTorso ?? 100)) : rep.farAngle > 215;
     if (tooFast || weird) { this.junk = (this.junk || 0) + 1; return 'junk'; }
     this.reps.push(rep);
     this.onRep?.(rep);
