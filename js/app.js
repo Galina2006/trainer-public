@@ -1,5 +1,5 @@
 import { PoseLandmarker, FilesetResolver } from '../vendor/mediapipe/vision_bundle.mjs';
-import { EXERCISES, WORKOUTS, defaultSets, workoutForDay } from './exercises.js';
+import { EXERCISES, WORKOUTS, WARMUP, COOLDOWN, defaultSets, workoutForDay } from './exercises.js';
 import { RepTracker, sidePoints, measures } from './tracker.js';
 import { Voice, Ears, parseUtterance, norm } from './voice.js';
 import { Coach, MODELS, systemPrompt } from './coach.js';
@@ -11,8 +11,9 @@ const wParam = (new URLSearchParams(location.search).get('w') || '').toUpperCase
 const WK = WORKOUTS[wParam] ? wParam : workoutForDay();
 const W = WORKOUTS[WK];
 const SESSION_KEY = WK === 'A' ? 'sasha.session' : 'sasha.session.' + WK;
-const items = W.items.map(it => ({ ...it, def: EXERCISES[it.ex] }));
-const SYSTEM = systemPrompt(items.map(i => i.def));
+const items = [...WARMUP, ...W.items, ...COOLDOWN].map(it => ({ ...it, def: EXERCISES[it.ex] }));
+const setsFor = (def) => def.phase ? 1 : settings.sets;
+const SYSTEM = systemPrompt(items.filter(i => !i.def.phase).map(i => i.def));
 
 // ---------- стан ----------
 const S = {
@@ -125,7 +126,7 @@ function onHeard(text) {
   if (talking) voice.stop();   // вона перебиває — Саша замовкає і слухає
   chat('me', 'Ти: ' + text);
   logLine('Галочка: ' + text);
-  askSasha(`Вона щойно сказала: «${text}». Поточна вправа: ${items[S.idx].def.name}, підхід ${S.setNo} з ${settings.sets}, вага ${S.weights[S.idx]}. Відповідай їй і, якщо вона просить щось зробити, вибери action.`);
+  askSasha(`Вона щойно сказала: «${text}». Поточна вправа: ${items[S.idx].def.name}, підхід ${S.setNo} з ${setsFor(items[S.idx].def)}, вага ${S.weights[S.idx]}. Відповідай їй і, якщо вона просить щось зробити, вибери action.`);
 }
 function runCmd(cmd) {
   switch (cmd) {
@@ -136,7 +137,7 @@ function runCmd(cmd) {
       break;
     }
     case 'mute': voice.stop(); break;
-    case 'next': voice.stop(); nextExercise(); break;
+    case 'next': voice.stop(); if (items[S.idx].def.phase && !items[S.idx].def.timed && !S.results[S.idx].length) { S.inSet = true; endSet('команда'); } else nextExercise(); break;
     case 'side': switchSide(); break;
     case 'start': if (items[S.idx].def.timed) startTimer(); else startSet(); break;
     case 'repeat': sashaSays($('sayLine').textContent); break;
@@ -307,10 +308,10 @@ async function endSet(reason) {
   const avg = (k) => reps.length ? +(reps.reduce((a, r) => a + r[k], 0) / reps.length).toFixed(1) : 0;
   const issues = {}; reps.forEach(r => r.issues?.forEach(i => { issues[i] = (issues[i] || 0) + 1; }));
   const summary = def.tracked
-    ? `${def.short}${res.side ? ' (' + sideText(def, res.side) + ')' : ''}, підхід ${S.setNo}/${settings.sets}, ${res.weight}: ${count} повторів (ціль ${S.targets[S.idx]}). ` +
+    ? `${def.short}${res.side ? ' (' + sideText(def, res.side) + ')' : ''}, підхід ${S.setNo}/${setsFor(def)}, ${res.weight}: ${count} повторів (ціль ${S.targets[S.idx]}). ` +
       `Крайній кут по повторах: ${reps.map(r => r.farAngle).join(', ')}°. Темп ${def.start === 'high' ? 'вниз' : 'вгору'} у середньому ${avg('awaySec')} с, пауза ${avg('holdSec')} с, повернення ${avg('returnSec')} с. ` +
       `Нахил корпусу макс ${Math.max(...reps.map(r => r.torsoMax))}°. Автопідказки: ${Object.entries(issues).map(([k, v]) => k + '×' + v).join(', ') || 'нема'}.`
-    : `${def.short}${res.side ? ' (' + sideText(def, res.side) + ')' : ''}, підхід ${S.setNo}/${settings.sets}, ${res.weight}: ${count} ${def.timed ? 'с' : 'повторів'} (без камери).`;
+    : `${def.short}${res.side ? ' (' + sideText(def, res.side) + ')' : ''}, підхід ${S.setNo}/${setsFor(def)}, ${res.weight}: ${count} ${def.timed ? 'с' : 'повторів'} (без камери).`;
   logLine(summary);
   render();
 
@@ -321,6 +322,7 @@ async function endSet(reason) {
   pick.push(grabFrame());
 
   advanceSet();
+  if (def.phase) return;
   if (wantComment) {
     await sashaSays(`${count}. Дивлюся`, 'say');
     await askSasha(`Щойно закінчився підхід. ${summary}\nНа фото: крайня точка першого, середнього і останнього повтору та кадр після підходу. Дай одну головну пораду на наступний підхід і, якщо треба, зміни вагу чи повтори.`, pick);
@@ -331,11 +333,21 @@ async function endSet(reason) {
 
 function isLastSet() {
   const def = items[S.idx].def;
-  return def.perSide ? (S.setNo >= settings.sets && S.side === 'Л') : S.setNo >= settings.sets;
+  return def.perSide ? (S.setNo >= setsFor(def) && S.side === 'Л') : S.setNo >= setsFor(def);
 }
 function advanceSet() {
   const def = items[S.idx].def;
   advSnapshot = { setNo: S.setNo, side: S.side };
+  if (def.phase) {   // розминка/заминка: без відпочинку, далі само
+    if (def.perSide && S.side === 'П') {
+      S.side = 'Л'; render();
+      const i = S.idx;
+      sashaSays(otherSideText(def), 'say').then(() => { if (def.timed && S.idx === i && S.side === 'Л' && !timerEnd && S.running) startTimer(); });
+      return;
+    }
+    setTimeout(() => { if (S.running && !S.inSet) nextExercise(); }, 1200);
+    return;
+  }
   if (def.perSide && S.side === 'П') { S.side = 'Л'; newTracker(); S.restUntil = performance.now() + 20000; restAnnounced = false; render(); return; }
   if (isLastSet()) { S.restUntil = performance.now() + (settings.rest + 30) * 1000; restAnnounced = false; pendingNext = true; render(); return; }
   S.setNo++; S.side = 'П'; newTracker(); S.restUntil = performance.now() + settings.rest * 1000; restAnnounced = false; render();
@@ -401,14 +413,23 @@ function nextExercise() {
 function goTo(i) {
   const restLeft = S.restUntil > performance.now();
   S.idx = i; S.setNo = S.results[i].filter(r => !r.side || r.side === 'Л').length + 1; S.side = 'П'; S.inSet = false; pendingNext = false;
+  timerEnd = 0; timerStart = 0;   // таймер попередньої вправи не переносимо
   if (!restLeft) S.restUntil = 0; restAnnounced = false; warned10 = false;
   newTracker(); render(); save();
   const it = items[i], def = it.def;
+  if (def.phase) {
+    const first = i === 0 || items[i - 1].def.phase !== def.phase;
+    const intro = first ? (def.phase === 'warmup' ? 'Розминка, шість хвилин. ' : 'Заминка, чотири хвилини. ') : '';
+    const what = def.timed ? S.targets[i].replace(/ с(?=\/|$)/, ' секунд').replace('/бік', ' на кожен бік') : S.targets[i].includes('/бік') ? S.targets[i].replace('/бік', ' разів на кожен бік') : S.targets[i] + ' разів';
+    const tail = def.timed ? '' : ' Зробиш — скажи «далі».';
+    sashaSays(`${intro}${def.name}, ${what}.${tail}`, 'say').then(() => { if (def.timed && S.idx === i && !timerEnd && S.running && !S.inSet) startTimer(); });
+    return;
+  }
   sashaSays(`${def.name}. ${it.weight !== '—' ? S.weights[i] + '. ' : ''}${def.timed ? S.targets[i].replace(/ с(?=\/|$)/, ' секунд').replace('/бік', ' на кожен бік') : S.targets[i] + ' повторів'}. ${def.tracked ? def.camera : def.timed ? 'Камера не рахує. Натисни таймер або скажи «старт».' : 'Цю вправу камера не рахує. Закінчиш підхід — дай знати.'}`, 'say');
 }
 async function finishWorkout() {
   logLine('Тренування закінчено.');
-  await sashaSays('Тренування закінчено. Заминка чотири хвилини, звіт справа внизу.', 'say');
+  await sashaSays('Тренування закінчено. Молодець. Звіт справа внизу.', 'say');
   quitAll();
 }
 
@@ -465,7 +486,7 @@ function render() {
   $('setsDone').textContent = S.results[S.idx].length ? 'Зроблено: ' + S.results[S.idx].map(r => r.reps + (def.timed ? ' с' : '') + (r.side ? ' ' + r.side : '')).join(' · ') : '';
   $('stateLine').textContent = S.inSet ? 'Йде підхід' : pendingNext ? 'Вправа готова — «наступна»' : S.restUntil ? 'Відпочинок' : 'Чекаю на тебе';
   $('repTarget').textContent = '/ ' + S.targets[S.idx];
-  $('setInfo').textContent = `Підхід ${Math.min(S.setNo, settings.sets)} з ${settings.sets}`;
+  $('setInfo').textContent = def.phase ? (def.phase === 'warmup' ? 'Розминка' : 'Заминка') : `Підхід ${Math.min(S.setNo, settings.sets)} з ${settings.sets}`;
   $('sideInfo').textContent = def.perSide ? sideText(def) : '';
   $('btnSide').textContent = otherSideText(def);
   $('btnTimer').classList.toggle('hidden', !def.timed);
@@ -477,22 +498,27 @@ function render() {
   $('camHint').textContent = def.tracked ? '📷 ' + def.camera : 'Без камери — роби за відео з плану.';
   $('plan').innerHTML = items.map((x, i) => {
     const done = S.results[i].map(r => r.reps + (r.side ? r.side : '')).join(', ');
-    return `<li title="${x.def.focus.replace(/"/g, '')}" class="${i === S.idx ? 'cur' : ''} ${i < S.idx && S.results[i].length ? 'done' : ''}" data-i="${i}">${x.def.short} — ${S.weights[i]} · ${S.targets[i]}${done ? ` <span class="muted">[${done}]</span>` : ''}</li>`;
+    const ph = x.def.phase, head = ph && (i === 0 || items[i - 1].def.phase !== ph) ? `<li class="ph">${ph === 'warmup' ? 'Розминка' : 'Заминка'}</li>` : (!ph && i > 0 && items[i - 1].def.phase ? '<li class="ph">Основна частина</li>' : '');
+    return head + `<li title="${x.def.focus.replace(/"/g, '')}" class="${i === S.idx ? 'cur' : ''} ${i < S.idx && S.results[i].length ? 'done' : ''} ${x.def.phase ? 'warm' : ''}" data-i="${i}">${x.def.short} — ${S.weights[i]} · ${S.targets[i]}${done ? ` <span class="muted">[${done}]</span>` : ''}</li>`;
   }).join('');
   $('report').textContent = report();
 }
-$('plan').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && S.running) goTo(+li.dataset.i); });
+$('plan').addEventListener('click', (e) => { const li = e.target.closest('li[data-i]'); if (li && S.running) goTo(+li.dataset.i); });
 
 function report() {
   const d = new Date();
   const date = d.toLocaleDateString('uk-UA');
   const lines = [`Звіт ${WK}, ${date}`];
+  const phaseDone = (ph) => { const idx = items.map((x, i) => x.def.phase === ph ? i : -1).filter(i => i >= 0); const n = idx.filter(i => S.results[i].length).length; return n === idx.length ? 'зроблено' : n ? `частково (${n} з ${idx.length})` : 'не було'; };
+  lines.push(`Розминка: ${phaseDone('warmup')}`);
   items.forEach((it, i) => {
+    if (it.def.phase) return;
     const r = S.results[i]; if (!r.length) return;
     const reps = r.map(x => x.reps + (x.side ? x.side : '')).join(', ');
     const rir = r.map(x => x.rir).filter(x => x != null);
     lines.push(`${it.def.short} — ${r.at(-1).weight} — ${reps} — запас ${rir.length ? rir.join('/') : '?'}`);
   });
+  lines.push(`Заминка: ${phaseDone('cooldown')}`);
   lines.push(`Біль: ${S.pain.join('; ') || 'не було'}`);
   lines.push(`Що незручно/незрозуміло: ${S.notes.join('; ') || '—'}`);
   const mins = Math.round(elapsed() / 60000);

@@ -262,6 +262,43 @@ export const EXERCISES = {
   },
 };
 
+// ---------- розминка і заминка (однакові для A/B/C) ----------
+// phase: 'warmup' | 'cooldown' — один підхід, без відпочинку, далі само; таймер стартує сам.
+const W_ = (o) => ({ tracked: false, ...o });
+Object.assign(EXERCISES, {
+  w_catcow: W_({ id: 'w_catcow', phase: 'warmup', video: 'https://www.youtube.com/watch?v=1Y0YjXS9sKI', name: 'Кішка-корова', short: 'Кішка-корова',
+    focus: 'Четвереньки, долоні під плечима, коліна під тазом. Вдих — живіт вниз, погляд вперед. Видих — спина горбом, підборіддя до грудей. По 3–4 с на рух.' }),
+  w_book: W_({ id: 'w_book', phase: 'warmup', video: 'https://www.youtube.com/watch?v=EHZJns1bXPM', name: '«Відкрита книга»', short: 'Відкрита книга', perSide: true, sideWord: 'бік',
+    focus: 'Лежачи на боці, коліна зігнуті і складені. Верхня рука дугою вгору і назад, погляд за рукою. Коліна не розходяться, крутиться тільки грудна клітка. Видих на розкритті.' }),
+  w_hipflex: W_({ id: 'w_hipflex', phase: 'warmup', video: 'https://www.youtube.com/watch?v=34SlL-PPCWQ', name: 'Розтяжка передньої поверхні стегна', short: 'Розтяжка стегна', perSide: true, sideWord: 'нога', timed: 30,
+    focus: 'На одному коліні (під нього рушник). Стисни сідницю, підкрути таз — і тільки тоді вперед. Поперек не прогинати.' }),
+  w_pullapart: W_({ id: 'w_pullapart', phase: 'warmup', video: 'https://www.youtube.com/watch?v=bYsgk9SrJ48', name: 'Розведення резинки перед грудьми', short: 'Розведення резинки',
+    focus: 'Довга синя резинка в прямих руках перед грудьми. Розведи до грудей, зводячи лопатки. Плечі вниз від вух. Видих на розведенні.' }),
+  w_squat: W_({ id: 'w_squat', phase: 'warmup', video: '', name: 'Присідання без ваги з паузою', short: 'Присід без ваги',
+    focus: 'Стопи трохи ширше таза, таз між пʼятами, руки вперед. Внизу 2 с, спина рівна. Праве коліно болить більше 3 з 10 — скажи.' }),
+  w_bridge: W_({ id: 'w_bridge', phase: 'warmup', video: 'https://www.youtube.com/watch?v=brgT1Qq4Tk0', name: 'Сідничний міст без ваги', short: 'Міст без ваги',
+    focus: 'На спині, коліна зігнуті. Підкрути таз, стисни сідниці, таз вгору до лінії плечі–таз–коліна, 1 с, вниз. Будимо сідниці.' }),
+  c_hipflex: W_({ id: 'c_hipflex', phase: 'cooldown', video: 'https://www.youtube.com/watch?v=34SlL-PPCWQ', name: 'Розтяжка передньої поверхні стегна', short: 'Розтяжка стегна', perSide: true, sideWord: 'нога', timed: 40,
+    focus: 'Як у розминці: сідниця стиснута, таз підкручений, потім вперед.' }),
+  c_pec: W_({ id: 'c_pec', phase: 'cooldown', video: 'https://www.youtube.com/watch?v=B9uY01NoqBg', name: 'Розтяжка грудних у дверях', short: 'Розтяжка грудних', perSide: true, sideWord: 'бік', timed: 40,
+    focus: 'Передпліччя на одвірок, лікоть на висоті плеча. Крок вперед, корпус не розвертай. Тягне в грудях, плече не болить.' }),
+  c_child: W_({ id: 'c_child', phase: 'cooldown', video: '', name: 'Поза дитини', short: 'Поза дитини', timed: 60,
+    focus: 'Сідниці на пʼяти, коліна трохи розведені, груди на стегна, руки вперед, лоб на підлогу. Дихай повільно «в спину».' }),
+});
+export const WARMUP = [
+  { ex: 'w_catcow', weight: '—', reps: '8', targetReps: 8 },
+  { ex: 'w_book', weight: '—', reps: '5/бік', targetReps: 5 },
+  { ex: 'w_hipflex', weight: '—', reps: '30 с/бік', targetReps: 30 },
+  { ex: 'w_pullapart', weight: 'синя довга 7 кг', reps: '15', targetReps: 15 },
+  { ex: 'w_squat', weight: '—', reps: '8', targetReps: 8 },
+  { ex: 'w_bridge', weight: '—', reps: '10', targetReps: 10 },
+];
+export const COOLDOWN = [
+  { ex: 'c_hipflex', weight: '—', reps: '40 с/бік', targetReps: 40 },
+  { ex: 'c_pec', weight: '—', reps: '40 с/бік', targetReps: 40 },
+  { ex: 'c_child', weight: '—', reps: '60 с', targetReps: 60 },
+];
+
 // A — ПТ, B — СР, C — ПН. Підходи: Т1 — 2, Т2–Т3 — 3, Т4 — 2.
 export const WORKOUTS = {
   A: {
