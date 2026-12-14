@@ -115,6 +115,7 @@ function onHeard(text) {
   if (hasStop) { voice.stop(); if (S.inSet) endSet('команда'); }
   else {
     if (talking && !p.addressed && words.length < 3) { chat('sys', `почула «${text}» — коротко, поки Саша говорила, ігнорую`); return; }
+    if (videoAudible() && !p.addressed) { chat('sys', `почула «${text}» — грає відео зі звуком, звертайся «Саша, …»`); return; }
     if (S.inSet && !p.addressed) { chat('sys', `почула «${text}» — під час підходу звертайся «Саша, …»`); return; }
     if (words.length < 2 && !p.addressed) { chat('sys', `почула «${text}» — незрозуміло, ігнорую`); return; }
   }
@@ -382,12 +383,52 @@ async function finishWorkout() {
   quitAll();
 }
 
+// ---------- відео «як робити» (вбудоване) ----------
+// Показується, коли підходу немає (перед вправою, у відпочинку), без звуку і по колу.
+// Під час підходу ховається і зупиняється, щоб не заважати камері і не вантажити процесор.
+let ytApi = null, ytPlayer = null, ytId = null, ytShown = false;
+function videoAudible() { try { return !!ytPlayer && ytShown && !ytPlayer.isMuted() && ytPlayer.getPlayerState() === 1; } catch { return false; } }
+function ytIdOf(url) { const m = /[?&]v=([\w-]{11})|youtu\.be\/([\w-]{11})/.exec(url || ''); return m ? (m[1] || m[2]) : null; }
+function loadYtApi() {
+  if (ytApi) return ytApi;
+  ytApi = new Promise(res => {
+    if (window.YT?.Player) return res(window.YT);
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev?.(); res(window.YT); };
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.async = true;
+    s.onerror = () => res(null); document.head.appendChild(s);
+  });
+  return ytApi;
+}
+async function updateHowVideo(def) {
+  const id = ytIdOf(def.video), box = $('howBox'), show = !!id && !S.inSet;
+  box.classList.toggle('hidden', !show);
+  const wasShown = ytShown; ytShown = show;
+  if (!show) { if (wasShown) try { ytPlayer?.pauseVideo?.(); } catch {} return; }
+  if (id === ytId) { if (!wasShown) try { ytPlayer?.playVideo?.(); } catch {} return; }
+  ytId = id; $('howFail').classList.add('hidden');
+  const YT = await loadYtApi();
+  if (ytId !== id) return;
+  if (!YT) { $('howFail').classList.remove('hidden'); return; }
+  if (ytPlayer?.loadVideoById) { ytPlayer.loadVideoById(id); ytPlayer.mute(); return; }
+  ytPlayer = new YT.Player('howPlayer', {
+    host: 'https://www.youtube-nocookie.com', videoId: id,
+    playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0, modestbranding: 1, controls: 1 },
+    events: {
+      onReady: e => { e.target.mute(); e.target.playVideo(); },
+      onStateChange: e => { if (e.data === 0) e.target.playVideo(); },  // по колу
+      onError: () => $('howFail').classList.remove('hidden'),            // вбудовування заборонене автором
+    },
+  });
+}
+
 // ---------- відображення ----------
 function render() {
   const it = items[S.idx], def = it.def;
   $('exName').textContent = def.name;
   $('exMeta').textContent = `${S.weights[S.idx]} · ${S.targets[S.idx]}`;
   $('exVideo').href = def.video || '#'; $('exFocus').textContent = '🎯 ' + def.focus;
+  updateHowVideo(def);
   const lastRes = S.results[S.idx].at(-1);
   const live = tracker?.reps.length ?? 0;
   $('repCount').textContent = live ? live + (continuing ? continuing.reps : 0) : (lastRes && !S.inSet ? lastRes.reps : 0);

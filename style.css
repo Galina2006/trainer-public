@@ -43,3 +43,10 @@ dialog .check { display:flex; gap:8px; align-items:flex-start; font-size:14px; }
 .state { font-size:16px; font-weight:600; color:var(--text); } .done { font-size:15px; color:var(--accent); }
 button.quit { background:#5a2020; border-color:#a33; color:#fff; font-weight:600; }
 .pill.clock { color:var(--text); font-weight:700; font-size:15px; }
+
+.how-box { position:relative; margin-top:8px; border-radius:10px; overflow:hidden; background:#000; aspect-ratio:16/9; }
+.how-box.hidden { display:none; }
+.how-box iframe, #howPlayer { position:absolute; inset:0; width:100%; height:100%; border:0; }
+.how-fail { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:12px; text-align:center; font-size:13px; color:var(--muted); background:var(--card); }
+.how-fail.hidden { display:none; }
+.how-fail a { color:var(--accent); font-weight:600; }
