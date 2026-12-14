@@ -591,6 +591,9 @@ $('btnBegin').onclick = async () => {
 document.title = `Саша — тренування ${WK}`;
 $('btnBegin').textContent = `▶ Почати тренування ${WK}`;
 $('wpick').innerHTML = Object.entries(WORKOUTS).map(([k, w]) => `<a href="?w=${k}${location.search.includes('debug') ? '&debug' : ''}" class="${k === WK ? 'on' : ''}">${w.name}</a>`).join('');
+const prepHtml = (W.prep || []).map(t => `<li>${t}</li>`).join('');
+$('prep').innerHTML = prepHtml ? `<b>Підготуй до старту</b><ul>${prepHtml}</ul>` : '';
+$('prepList').innerHTML = prepHtml;
 load();
 newTracker();
 render();

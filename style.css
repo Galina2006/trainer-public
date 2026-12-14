@@ -54,3 +54,7 @@ button.quit { background:#5a2020; border-color:#a33; color:#fff; font-weight:600
 .wpick { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:14px; }
 .wpick a { padding:6px 12px; border:1px solid var(--line); border-radius:99px; color:var(--muted); text-decoration:none; font-size:14px; }
 .wpick a.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
+
+.prep { text-align:left; max-width:520px; margin:0 auto 14px; font-size:14px; background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+.prep ul, .prep-card ul { margin:6px 0 0; padding-left:18px; } .prep li, .prep-card li { margin:3px 0; }
+.prep-card summary { cursor:pointer; } .prep-card ul { font-size:14px; }
