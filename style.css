@@ -62,3 +62,7 @@ button.quit { background:#5a2020; border-color:#a33; color:#fff; font-weight:600
 .plan li.ph { list-style:none; margin-left:-20px; margin-top:6px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); cursor:default; }
 .plan li.warm { font-size:14px; color:#b7c0cc; }
 .plan li.ph { counter-increment: none; }
+
+.how-cap { margin-top:8px; font-size:13px; color:var(--text); background:rgba(123,211,137,.08); border-left:3px solid var(--accent); padding:6px 8px; border-radius:6px; }
+.how-cap.hidden { display:none; }
+.counter { white-space:nowrap; } .counter small { white-space:nowrap; }

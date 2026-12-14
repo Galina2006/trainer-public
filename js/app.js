@@ -323,11 +323,13 @@ async function endSet(reason) {
 
   advanceSet();
   if (def.phase) return;
+  const nx = pendingNext && nextItem() ? `Вправа готова. Далі — ${nextItem().def.name}, відео вже в картці.` : '';
   if (wantComment) {
     await sashaSays(`${count}. Дивлюся`, 'say');
     await askSasha(`Щойно закінчився підхід. ${summary}\nНа фото: крайня точка першого, середнього і останнього повтору та кадр після підходу. Дай одну головну пораду на наступний підхід і, якщо треба, зміни вагу чи повтори.`, pick);
+    if (nx) await sashaSays(nx, 'say');
   } else {
-    await sashaSays(def.timed ? 'Відпочинок' : `${count} повторів. Відпочинок`, 'say');
+    await sashaSays((def.timed ? 'Відпочинок. ' : `${count} повторів. Відпочинок. `) + nx, 'say');
   }
 }
 
@@ -387,13 +389,13 @@ function tickRest(now) {
   if (!S.restUntil) { el.textContent = ''; return; }
   const left = Math.ceil((S.restUntil - now) / 1000);
   if (left > 0) {
-    el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; $('stateLine').textContent = pendingNext ? 'Відпочинок · потім «наступна»' : 'Відпочинок';
+    el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; $('stateLine').textContent = pendingNext && nextItem() ? `Відпочинок · далі: ${nextItem().def.short}` : 'Відпочинок';
     if (left === 10 && !warned10 && !asking) { warned10 = true; voice.speak('Ще десять секунд', 'cue'); }
     return;
   }
   el.textContent = ''; S.restUntil = 0; warned10 = false; render();
   if (pendingNext) {
-    if (!restAnnounced) { restAnnounced = true; sashaSays(`${items[S.idx].def.short} зроблено. Відпочивай, переходимо за твоєю командою`, 'say'); }
+    if (!restAnnounced) { restAnnounced = true; sashaSays(nextItem() ? `Відпочинок закінчено. Далі — ${nextItem().def.name}. Готова — скажи «наступна».` : 'Відпочинок закінчено. Це була остання вправа.', 'say'); }
     return;
   }
   if (!restAnnounced) {
@@ -472,19 +474,27 @@ async function updateHowVideo(def) {
   });
 }
 
+function nextItem() { return items[S.idx + 1] || null; }
+
 // ---------- відображення ----------
 function render() {
   const it = items[S.idx], def = it.def;
+  const nx = nextItem();
   $('exName').textContent = def.name;
   $('exMeta').textContent = `${S.weights[S.idx]} · ${S.targets[S.idx]}`;
   $('exVideo').href = def.video || '#'; $('exFocus').textContent = '🎯 ' + def.focus;
-  updateHowVideo(def);
+  // поки відпочинок після останнього підходу — вже показуємо відео наступної вправи
+  const showNext = pendingNext && nx && !S.inSet;
+  $('howCap').textContent = showNext ? `Наступна вправа: ${nx.def.name}${S.weights[S.idx + 1] && S.weights[S.idx + 1] !== '—' ? ' · ' + S.weights[S.idx + 1] : ''} · ${S.targets[S.idx + 1]}${nx.def.focus ? '. ' + nx.def.focus : ''}` : '';
+  $('howCap').classList.toggle('hidden', !showNext);
+  updateHowVideo(showNext ? nx.def : def);
   const lastRes = S.results[S.idx].at(-1);
   const live = tracker?.reps.length ?? 0;
   $('repCount').textContent = live ? live + (continuing ? continuing.reps : 0) : (lastRes && !S.inSet ? lastRes.reps : 0);
   $('repCount').style.opacity = live || S.inSet ? 1 : 0.45;
   $('setsDone').textContent = S.results[S.idx].length ? 'Зроблено: ' + S.results[S.idx].map(r => r.reps + (def.timed ? ' с' : '') + (r.side ? ' ' + r.side : '')).join(' · ') : '';
-  $('stateLine').textContent = S.inSet ? 'Йде підхід' : pendingNext ? 'Вправа готова — «наступна»' : S.restUntil ? 'Відпочинок' : 'Чекаю на тебе';
+  $('stateLine').textContent = S.inSet ? 'Йде підхід' : pendingNext && nextItem() ? `Далі: ${nextItem().def.short}` : S.restUntil ? 'Відпочинок' : 'Чекаю на тебе';
+  $('btnNext').textContent = nx ? `▸ ${nx.def.short}` : '▸ Завершити';
   $('repTarget').textContent = '/ ' + S.targets[S.idx];
   $('setInfo').textContent = def.phase ? (def.phase === 'warmup' ? 'Розминка' : 'Заминка') : `Підхід ${Math.min(S.setNo, settings.sets)} з ${settings.sets}`;
   $('sideInfo').textContent = def.perSide ? sideText(def) : '';
