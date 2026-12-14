@@ -83,9 +83,11 @@ export class RepTracker {
     if (this.state === 'away' && past(v, ex.far)) this.state = 'far';
     if (this.state === 'far' && before(v, ex.back)) return this.finish(t);
     if (this.state === 'away' && before(v, ex.enter)) {
-      // повернулась, не дійшовши до низу/верху
+      // повернулась, не дійшовши до низу/верху. «Неповний» — лише якщо це був справжній рух
+      // (≥ 0,7 с і пройшла хоча б половину шляху), а не тремтіння кута біля порогу.
+      const real = t - c.t0 > 700 && Math.abs(c.farAngle - ex.enter) >= Math.abs(ex.far - ex.enter) / 2;
       this.state = 'start'; this.cur = null; this.lastStartT = t; this.topV = null;
-      return 'partial';
+      return real ? 'partial' : false;
     }
     return false;
   }

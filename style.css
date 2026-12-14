@@ -66,3 +66,7 @@ button.quit { background:#5a2020; border-color:#a33; color:#fff; font-weight:600
 .how-cap { margin-top:8px; font-size:13px; color:var(--text); background:rgba(123,211,137,.08); border-left:3px solid var(--accent); padding:6px 8px; border-radius:6px; }
 .how-cap.hidden { display:none; }
 .counter { white-space:nowrap; } .counter small { white-space:nowrap; }
+.check ul { list-style: none; padding-left: 0; }
+.check li { margin: 3px 0; }
+.check .swap { color: #f0b35a; font-weight: 600; }
+.plan li.skip { text-decoration: line-through; opacity: .5; }

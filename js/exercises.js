@@ -11,7 +11,7 @@ export const LM = {
 
 export const EXERCISES = {
   goblet: {
-    id: 'goblet', video: 'https://www.youtube.com/watch?v=nfX7IFK9UNI',
+    id: 'goblet', needs: 'гантель 10 кг', video: 'https://www.youtube.com/watch?v=nfX7IFK9UNI',
     name: 'Присід з гантеллю біля грудей',
     short: 'Гоблет-присід',
     tracked: true,
@@ -34,7 +34,7 @@ export const EXERCISES = {
     },
   },
   rdl: {
-    id: 'rdl', video: 'https://www.youtube.com/watch?v=aa57T45iFSE',
+    id: 'rdl', needs: '2 гантелі по 8 кг', video: 'https://www.youtube.com/watch?v=aa57T45iFSE',
     name: 'Румунська тяга з гантелями',
     short: 'Румунська тяга',
     tracked: true,
@@ -56,7 +56,7 @@ export const EXERCISES = {
     },
   },
   hipthrust: {
-    id: 'hipthrust', video: 'https://www.youtube.com/watch?v=mmscrqxCl8w',
+    id: 'hipthrust', needs: 'диван (лопатки на край), гантелі на таз, рушник', alt: 'floorbridge', video: 'https://www.youtube.com/watch?v=mmscrqxCl8w',
     name: 'Hip thrust з дивана',
     short: 'Hip thrust',
     tracked: true,
@@ -78,7 +78,7 @@ export const EXERCISES = {
     },
   },
   split: {
-    id: 'split', video: 'https://www.youtube.com/watch?v=qW5OGJ62ZjY',
+    id: 'split', needs: '2 гантелі по 6 кг, стілець поруч', alt: 'revlunge', video: 'https://www.youtube.com/watch?v=qW5OGJ62ZjY',
     name: 'Статичний випад (split squat)',
     short: 'Статичний випад',
     tracked: true,
@@ -100,16 +100,16 @@ export const EXERCISES = {
     },
   },
   abduction: {
-    id: 'abduction', video: 'https://www.youtube.com/watch?v=kYjqRczyvYg', name: 'Відведення ноги лежачи з резинкою', short: 'Відведення', tracked: false,
+    id: 'abduction', needs: 'салатова резинка', video: 'https://www.youtube.com/watch?v=kYjqRczyvYg', name: 'Відведення ноги лежачи з резинкою', short: 'Відведення', tracked: false,
     focus: 'Таз складений, носок вперед, не крути стопу вгору.',
   },
   deadbug: {
-    id: 'deadbug', video: 'https://www.youtube.com/watch?v=GbSC02oU3To', name: 'Dead bug', short: 'Dead bug', tracked: false,
+    id: 'deadbug', needs: 'килимок', video: 'https://www.youtube.com/watch?v=GbSC02oU3To', name: 'Dead bug', short: 'Dead bug', tracked: false,
     focus: 'Поперек притиснутий до підлоги. Довгий видих на кожному русі.',
   },
   // ---------- B і C ----------
   trx: {
-    id: 'trx', video: 'https://www.youtube.com/watch?v=yCuSGoe1gjY',
+    id: 'trx', needs: 'TRX на дверях', alt: 'dbrow', video: 'https://www.youtube.com/watch?v=yCuSGoe1gjY',
     name: 'Тяга на TRX', short: 'Тяга TRX', tracked: true,
     joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'high', enter: 140, far: 100, back: 150, maxTorso: 120,
     targetAwaySec: 1, targetHoldSec: 1,
@@ -123,7 +123,7 @@ export const EXERCISES = {
     },
   },
   trxwide: {
-    id: 'trxwide', video: 'https://www.youtube.com/watch?v=yCuSGoe1gjY',
+    id: 'trxwide', needs: 'TRX на дверях', alt: 'dbrow', video: 'https://www.youtube.com/watch?v=yCuSGoe1gjY',
     name: 'Тяга на TRX широким хватом', short: 'Тяга TRX широка', tracked: true,
     joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'high', enter: 140, far: 105, back: 150, maxTorso: 120,
     targetAwaySec: 1, targetHoldSec: 1,
@@ -137,7 +137,7 @@ export const EXERCISES = {
     },
   },
   dbrow: {
-    id: 'dbrow', video: 'https://www.youtube.com/watch?v=OG5S3x7T8QQ',
+    id: 'dbrow', needs: 'стілець, гантель 4 кг', video: 'https://www.youtube.com/watch?v=OG5S3x7T8QQ',
     name: 'Тяга гантелі однією рукою з опорою', short: 'Тяга гантелі', tracked: true,
     joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'high', enter: 140, far: 100, back: 150, maxTorso: 130,
     targetAwaySec: 1, targetHoldSec: 1, perSide: true, sideWord: 'рука',
@@ -151,7 +151,7 @@ export const EXERCISES = {
     },
   },
   pushup: {
-    id: 'pushup', video: 'https://www.youtube.com/watch?v=GzZwCXMOuYU',
+    id: 'pushup', needs: 'стіл або стіна', video: 'https://www.youtube.com/watch?v=GzZwCXMOuYU',
     name: 'Віджимання від столу', short: 'Віджимання', tracked: true,
     joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'high', enter: 145, far: 110, back: 155, maxTorso: 130,
     targetAwaySec: 2, targetHoldSec: 0,
@@ -165,7 +165,7 @@ export const EXERCISES = {
     },
   },
   facepull: {
-    id: 'facepull', video: 'https://www.youtube.com/watch?v=MJEKj5KnW88',
+    id: 'facepull', needs: 'резинка + кріплення на рівні обличчя (TRX, ручка дверей)', alt: 'pullapart', video: 'https://www.youtube.com/watch?v=MJEKj5KnW88',
     name: 'Face pull з резинкою', short: 'Face pull', tracked: true,
     joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'high', enter: 140, far: 100, back: 150,
     targetAwaySec: 1, targetHoldSec: 1,
@@ -178,7 +178,7 @@ export const EXERCISES = {
     },
   },
   press: {
-    id: 'press', video: 'https://www.youtube.com/watch?v=MMjBnEBnZKM',
+    id: 'press', needs: 'стілець, гантелі по 2 кг', video: 'https://www.youtube.com/watch?v=MMjBnEBnZKM',
     name: 'Жим гантелей сидячи', short: 'Жим сидячи', tracked: true,
     joint: 'elbow', points: ['shoulder', 'elbow', 'wrist', 'hip'], start: 'low', enter: 115, far: 150, back: 110,
     targetAwaySec: 1, targetHoldSec: 0,
@@ -192,16 +192,16 @@ export const EXERCISES = {
     },
   },
   ytw: {
-    id: 'ytw', video: 'https://www.youtube.com/watch?v=QdGTI4Lshg4', name: 'Y-T-W лежачи', short: 'Y-T-W', tracked: false,
+    id: 'ytw', needs: 'килимок', video: 'https://www.youtube.com/watch?v=QdGTI4Lshg4', name: 'Y-T-W лежачи', short: 'Y-T-W', tracked: false,
     focus: 'Відчуття — між лопатками і нижче. Висота неважлива: 2–3 см правильно краще за 10 см поперком. Лоб на рушнику, шия довга.',
   },
   sideplank: {
-    id: 'sideplank', video: 'https://www.youtube.com/watch?v=ribtncUfriU', name: 'Бокова планка з колін', short: 'Бокова планка', tracked: false,
+    id: 'sideplank', needs: 'килимок', video: 'https://www.youtube.com/watch?v=ribtncUfriU', name: 'Бокова планка з колін', short: 'Бокова планка', tracked: false,
     timed: 25, perSide: true, sideWord: 'бік',
     focus: 'Таз штовхай до стелі, тіло пряме, якщо глянути зверху. Відчуття — бік живота, а не плече. Лікоть під плечем.',
   },
   thrust1: {
-    id: 'thrust1', video: 'https://www.youtube.com/watch?v=38xkzFdzJ20',
+    id: 'thrust1', needs: 'диван (лопатки на край), гантель', alt: 'floorbridge', video: 'https://www.youtube.com/watch?v=38xkzFdzJ20',
     name: 'Hip thrust на одній нозі з дивана', short: 'Thrust на одній нозі', tracked: true,
     joint: 'hip', start: 'low', enter: 135, far: 158, back: 128,
     targetAwaySec: 0, targetHoldSec: 2, perSide: true, sideWord: 'нога',
@@ -214,6 +214,32 @@ export const EXERCISES = {
       if (rep.holdSec < this.targetHoldSec - 0.7) out.push(['hold', 'Затримайся нагорі дві секунди']);
       return out;
     },
+  },
+  sofabridge: {
+    id: 'sofabridge', video: 'https://www.youtube.com/watch?v=brgT1Qq4Tk0',
+    name: 'Сідничний міст, стопи на дивані', short: 'Міст, стопи на дивані', tracked: true,
+    joint: 'hip', start: 'low', enter: 135, far: 156, back: 128,
+    targetAwaySec: 0, targetHoldSec: 2,
+    needs: 'диван (стопи на край), килимок', alt: 'floorbridge',
+    camera: 'Камера збоку, низько, на висоті дивана. Видно плечі, таз і коліна.',
+    focus: 'Лежиш на підлозі, стопи на краю дивана. Підкрути таз, стисни сідниці, таз вгору до лінії плечі–таз–коліна. Нагорі 2 с. Гантель — на таз, на рушник.',
+    checks(rep) {
+      const out = [];
+      if (rep.farAngle < 158) out.push(['top', 'Таз трохи вище']);
+      else if (rep.farAngle > 192) out.push(['arch', 'Ребра вниз, не прогинайся']);
+      if (rep.holdSec < this.targetHoldSec - 0.8) out.push(['hold', 'Нагорі дві секунди']);
+      return out;
+    },
+  },
+  floorbridge: {
+    id: 'floorbridge', video: 'https://www.youtube.com/watch?v=brgT1Qq4Tk0', name: 'Сідничний міст з підлоги', short: 'Міст з підлоги', tracked: false,
+    needs: 'килимок',
+    focus: 'Стопи на підлозі, підкрути таз, стисни сідниці, вгору до прямої лінії, нагорі 2 с. Гантель на таз, на рушник.',
+  },
+  pullapart: {
+    id: 'pullapart', video: 'https://www.youtube.com/watch?v=bYsgk9SrJ48', name: 'Розведення резинки перед грудьми', short: 'Розведення резинки', tracked: false,
+    needs: 'резинка (кріплення не треба)',
+    focus: 'Прямі руки перед грудьми, розводиш до грудей, зводячи лопатки. Плечі вниз від вух. Пауза 1 с у кінці.',
   },
   stepup: {
     id: 'stepup', video: 'https://www.youtube.com/watch?v=vOiHvzj5XhA',
@@ -229,7 +255,7 @@ export const EXERCISES = {
     },
   },
   revlunge: {
-    id: 'revlunge', video: 'https://www.youtube.com/watch?v=Ry-wqegeKlE',
+    id: 'revlunge', needs: 'вільне місце позаду, стілець поруч', video: 'https://www.youtube.com/watch?v=Ry-wqegeKlE',
     name: 'Зворотний випад без ваги', short: 'Зворотний випад', tracked: true,
     joint: 'kneeMin', start: 'high', enter: 145, far: 115, back: 150,
     targetAwaySec: 3, targetHoldSec: 0, perSide: true, sideWord: 'нога',
@@ -243,20 +269,20 @@ export const EXERCISES = {
     },
   },
   pallof: {
-    id: 'pallof', video: 'https://www.youtube.com/watch?v=y1fOBVtANdM', name: 'Pallof press на колінах', short: 'Pallof press', tracked: false,
+    id: 'pallof', needs: 'резинка + кріплення на рівні грудей збоку', alt: 'deadbug', video: 'https://www.youtube.com/watch?v=y1fOBVtANdM', name: 'Pallof press на колінах', short: 'Pallof press', tracked: false,
     perSide: true, sideWord: 'бік',
     focus: 'Корпус нерухомий, рухаються лише руки. Відчуття — бік живота, протилежний дверям. Сідниці стиснуті.',
   },
   birddog: {
-    id: 'birddog', video: 'https://www.youtube.com/watch?v=xEDnlOxeJH4', name: 'Bird dog', short: 'Bird dog', tracked: false,
+    id: 'birddog', needs: 'килимок', video: 'https://www.youtube.com/watch?v=xEDnlOxeJH4', name: 'Bird dog', short: 'Bird dog', tracked: false,
     focus: 'Тягнись рукою і пʼяткою в протилежні сторони, як струна, а не вгору. Таз нерухомий. Пауза 2 с.',
   },
   wallangels: {
-    id: 'wallangels', video: 'https://www.youtube.com/watch?v=1UU4VvklQ44', name: 'Wall angels', short: 'Wall angels', tracked: false,
+    id: 'wallangels', needs: 'вільна стіна', video: 'https://www.youtube.com/watch?v=1UU4VvklQ44', name: 'Wall angels', short: 'Wall angels', tracked: false,
     focus: 'Поперек і потилиця не відриваються від стіни. Амплітуда виросте сама.',
   },
   farmer: {
-    id: 'farmer', video: 'https://www.youtube.com/watch?v=lLAw6fUccKA', name: 'Прогулянка фермера', short: 'Фермер', tracked: false,
+    id: 'farmer', needs: '2 гантелі по 8 кг, кілька метрів пройтись', video: 'https://www.youtube.com/watch?v=lLAw6fUccKA', name: 'Прогулянка фермера', short: 'Фермер', tracked: false,
     timed: 40,
     focus: 'Ходи так, ніби на голові книга: високо, рівно, плечі назад. Гантелі не тягнуть плечі вперед.',
   },
@@ -275,6 +301,8 @@ Object.assign(EXERCISES, {
   w_pullapart: W_({ id: 'w_pullapart', phase: 'warmup', video: 'https://www.youtube.com/watch?v=bYsgk9SrJ48', name: 'Розведення резинки перед грудьми', short: 'Розведення резинки',
     focus: 'Довга синя резинка в прямих руках перед грудьми. Розведи до грудей, зводячи лопатки. Плечі вниз від вух. Видих на розведенні.' }),
   w_squat: W_({ id: 'w_squat', phase: 'warmup', video: '', name: 'Присідання без ваги з паузою', short: 'Присід без ваги',
+    tracked: true, joint: 'knee', start: 'high', enter: 140, far: 118, back: 150, checks: () => [],
+    camera: 'Камера збоку, на висоті стегон. Ти повністю в кадрі.',
     focus: 'Стопи трохи ширше таза, таз між пʼятами, руки вперед. Внизу 2 с, спина рівна. Праве коліно болить більше 3 з 10 — скажи.' }),
   w_bridge: W_({ id: 'w_bridge', phase: 'warmup', video: 'https://www.youtube.com/watch?v=brgT1Qq4Tk0', name: 'Сідничний міст без ваги', short: 'Міст без ваги',
     focus: 'На спині, коліна зігнуті. Підкрути таз, стисни сідниці, таз вгору до лінії плечі–таз–коліна, 1 с, вниз. Будимо сідниці.' }),
@@ -341,16 +369,16 @@ export const WORKOUTS = {
   C: {
     name: 'C — Все тіло + постава',
     prep: [
-      'Килимок, TRX, вільна стіна, рушник під таз', 'Диван — на нього спираєшся лопатками в hip thrust на одній нозі',
-      'Синя довга резинка 7 кг (Nyamba), кріплення — ручка дверей',
+      'Килимок, TRX, вільна стіна, рушник під таз, стілець', 'Диван — стопи на його край у мості',
+      'Синя довга резинка 7 кг — тільки для розминки, кріплення не треба',
       'Розбірна 1 — 6 кг (по 2 кг млинців на бік), розбірна 2 — 8 кг (по 3 кг на бік)',
       'Перед фермером: розбірну 1 з 6 на 8 кг (+1 кг на бік)',
     ],
     items: [
-      { ex: 'thrust1', weight: '6 кг на тазу', reps: '12–15/нога', targetReps: 12 },
+      { ex: 'sofabridge', weight: '6 кг на тазу', reps: '12–15', targetReps: 12 },   // замість thrust на одній нозі (14.12: занадто важко)
       { ex: 'trxwide', weight: 'кут ~45°', reps: '10–12', targetReps: 10 },
       { ex: 'revlunge', weight: 'без ваги', reps: '10–12/нога', targetReps: 10 },   // замість зашагування (її вибір 14.12)
-      { ex: 'pallof', weight: 'довга синя 7 кг', reps: '10/бік', targetReps: 10 },
+      { ex: 'deadbug', weight: '—', reps: '6–8/бік', targetReps: 6 },   // замість Pallof (14.12: нема кріплення)
       { ex: 'birddog', weight: '—', reps: '6–8/бік', targetReps: 6 },
       { ex: 'wallangels', weight: '—', reps: '10', targetReps: 10 },
       { ex: 'farmer', weight: '2×8 кг', reps: '40 с', targetReps: 40 },
@@ -370,3 +398,12 @@ export function defaultSets(date = new Date()) {
   if (t < d('2027-01-11')) return 2;
   return 3;
 }
+
+// Заміни, коли нема реквізиту або вправа не йде: вага і повтори для заміни.
+export const ALT = {
+  dbrow: { weight: '4 кг', reps: '10–12/рука', targetReps: 10 },
+  floorbridge: { weight: '6 кг на тазу', reps: '15', targetReps: 15 },
+  pullapart: { weight: 'синя довга 7 кг', reps: '15', targetReps: 15 },
+  revlunge: { weight: 'без ваги', reps: '10–12/нога', targetReps: 10 },
+  deadbug: { weight: '—', reps: '6–8/бік', targetReps: 6 },
+};

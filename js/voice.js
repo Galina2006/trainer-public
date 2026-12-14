@@ -3,7 +3,7 @@
 export class Voice {
   constructor() {
     this.voice = null; this.rate = 1.05; this.onStart = null; this.onEnd = null; this.busy = false;
-    this.recent = []; this.lastEnd = 0; // що Саша казала нещодавно — щоб відсіяти відлуння
+    this.recent = []; this.lastEnd = 0; this.hushUntil = 0; // що Саша казала нещодавно — щоб відсіяти відлуння
     const pick = () => {
       const vs = speechSynthesis.getVoices();
       const saved = localStorage.getItem('sasha.voice');
@@ -17,6 +17,8 @@ export class Voice {
   //           'say' — важливе, стає в чергу.
   speak(text, priority = 'say') {
     if (!text) return Promise.resolve();
+    // вона звернулась «Саша…» — мовчимо, поки не договорить (крім відповіді їй)
+    if (this.hushUntil > performance.now() && priority !== 'reply') return Promise.resolve();
     if (priority === 'cue' && (speechSynthesis.speaking || this.busy)) return Promise.resolve();
     const now = performance.now();
     this.recent = this.recent.filter(r => now - r.t < 60000); this.recent.push({ text, t: now });
@@ -31,6 +33,9 @@ export class Voice {
     });
   }
   stop() { speechSynthesis.cancel(); this.busy = false; this.lastEnd = performance.now(); }
+  // замовкнути і не говорити, поки вона говорить (макс. 8 с)
+  hush() { this.stop(); this.hushUntil = performance.now() + 8000; }
+  unhush() { this.hushUntil = 0; }
   // Чи говорить Саша зараз або щойно (1,5 с хвіст відлуння)
   talking(tailMs = 1500) { return this.busy || speechSynthesis.speaking || performance.now() - this.lastEnd < tailMs; }
   // Чи схожа фраза на те, що Саша сказала за останні 60 с
@@ -51,13 +56,12 @@ export class Ears {
     this.supported = !!SR; this.onText = onText; this.wanted = false; this.paused = false; this.onState = null;
     if (!SR) return;
     const r = new SR();
-    r.lang = 'uk-UA'; r.continuous = true; r.interimResults = false; r.maxAlternatives = 1;
+    r.lang = 'uk-UA'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
     r.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) {
-          const t = e.results[i][0].transcript.trim();
-          if (t && !this.paused) this.onText(t);
-        }
+        const t = e.results[i][0].transcript.trim();
+        if (!t || this.paused) continue;
+        if (e.results[i].isFinal) this.onText(t); else this.onInterim?.(t);
       }
     };
     r.onend = () => { this.running = false; this.onState?.(); if (this.wanted && !this.paused) setTimeout(() => this._start(), 250); };
