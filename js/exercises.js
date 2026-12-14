@@ -228,6 +228,20 @@ export const EXERCISES = {
       return out;
     },
   },
+  revlunge: {
+    id: 'revlunge', video: 'https://www.youtube.com/watch?v=Ry-wqegeKlE',
+    name: 'Зворотний випад без ваги', short: 'Зворотний випад', tracked: true,
+    joint: 'kneeMin', start: 'high', enter: 145, far: 115, back: 150,
+    targetAwaySec: 3, targetHoldSec: 0, perSide: true, sideWord: 'нога',
+    camera: 'Камера збоку, на висоті стегон, 2–3 м. Видно обидві стопи і місце, куди ступаєш назад.',
+    focus: 'Крок назад, вага лишається на передній пʼяті. Заднє коліно вниз майже до підлоги, 3 с. Переднє коліно над серединою стопи, не всередину. Встаєш передньою ногою, задня тільки допомагає. Тримайся за стілець, якщо хитає.',
+    checks(rep) {
+      const out = [];
+      if (rep.farAngle > 105) out.push(['depth', 'Нижче, заднє коліно до підлоги']);
+      if (rep.awaySec < this.targetAwaySec - 1) out.push(['tempo', 'Повільніше вниз, три секунди']);
+      return out;
+    },
+  },
   pallof: {
     id: 'pallof', video: 'https://www.youtube.com/watch?v=y1fOBVtANdM', name: 'Pallof press на колінах', short: 'Pallof press', tracked: false,
     perSide: true, sideWord: 'бік',
@@ -278,7 +292,7 @@ export const WORKOUTS = {
     items: [
       { ex: 'thrust1', weight: '6 кг на тазу', reps: '12–15/нога', targetReps: 12 },
       { ex: 'trxwide', weight: 'кут ~45°', reps: '10–12', targetReps: 10 },
-      { ex: 'stepup', weight: 'без ваги, степ 20 см', reps: '10–12/нога', targetReps: 10 },
+      { ex: 'revlunge', weight: 'без ваги', reps: '10–12/нога', targetReps: 10 },   // замість зашагування, поки немає степу
       { ex: 'pallof', weight: 'довга синя 7 кг', reps: '10/бік', targetReps: 10 },
       { ex: 'birddog', weight: '—', reps: '6–8/бік', targetReps: 6 },
       { ex: 'wallangels', weight: '—', reps: '10', targetReps: 10 },
