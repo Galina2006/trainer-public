@@ -342,7 +342,6 @@ export const WORKOUTS = {
     name: 'C — Все тіло + постава',
     prep: [
       'Килимок, диван (для thrust на одній нозі), рушник під таз, TRX, вільна стіна',
-      'Основа ліжка без матраца (27 см) — ліжко впритул до стіни',
       'Синя довга резинка 7 кг (Nyamba), кріплення — ручка дверей',
       'Розбірна 1 — 6 кг (по 2 кг млинців на бік), розбірна 2 — 8 кг (по 3 кг на бік)',
       'Перед фермером: розбірну 1 з 6 на 8 кг (+1 кг на бік)',
@@ -350,7 +349,7 @@ export const WORKOUTS = {
     items: [
       { ex: 'thrust1', weight: '6 кг на тазу', reps: '12–15/нога', targetReps: 12 },
       { ex: 'trxwide', weight: 'кут ~45°', reps: '10–12', targetReps: 10 },
-      { ex: 'stepup', weight: 'без ваги, основа ліжка 27 см', reps: '10–12/нога', targetReps: 10 },   // запасний варіант без опори — revlunge
+      { ex: 'revlunge', weight: 'без ваги', reps: '10–12/нога', targetReps: 10 },   // замість зашагування (її вибір 14.12)
       { ex: 'pallof', weight: 'довга синя 7 кг', reps: '10/бік', targetReps: 10 },
       { ex: 'birddog', weight: '—', reps: '6–8/бік', targetReps: 6 },
       { ex: 'wallangels', weight: '—', reps: '10', targetReps: 10 },
